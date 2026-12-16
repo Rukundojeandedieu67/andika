@@ -37,6 +37,7 @@ class StorageProvider(str, enum.Enum):
 
     LOCAL = "local"
     S3 = "s3"
+    SUPABASE = "supabase"
 
 
 class MediaVariantKind(str, enum.Enum):
@@ -58,7 +59,7 @@ class Media(Base):
             name="status",
         ),
         CheckConstraint(
-            "storage_provider IN ('local', 's3')",
+            "storage_provider IN ('local', 's3', 'supabase')",
             name="provider",
         ),
         Index("ix_media_owner_id_created_at", "owner_id", "created_at"),
@@ -184,6 +185,6 @@ class MediaVariant(Base):
         from app.core.storage_config import get_storage
 
         settings = get_settings()
-        if settings.storage_provider == "s3":
+        if settings.storage_provider in {"s3", "supabase"}:
             return get_storage().get_url(self.storage_key)
         return f"{settings.api_v1_prefix}/media/{self.media_id}/files/{self.kind.value}"

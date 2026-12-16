@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     auth_rate_limit_enabled: bool = True
 
     public_app_url: str = "http://localhost:5173"
+    refresh_cookie_samesite: Literal["strict", "lax", "none"] = "strict"
     smtp_host: str = ""
     smtp_port: int = Field(default=587, gt=0, le=65535)
     smtp_username: str = ""
@@ -100,8 +101,11 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
         ]
     )
+    allowed_hosts: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["*"]
+    )
 
-    storage_provider: Literal["local", "s3"] = "local"
+    storage_provider: Literal["local", "s3", "supabase"] = "local"
     media_storage_dir: Path = Field(default=BACKEND_ROOT / "var" / "media")
     media_max_upload_bytes: int = Field(default=10 * 1024 * 1024, gt=0, le=50 * 1024 * 1024)
     media_max_pixels: int = Field(default=20_000_000, gt=0, le=80_000_000)
@@ -118,6 +122,9 @@ class Settings(BaseSettings):
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
     s3_public_base_url: str = ""
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = ""
 
     comment_max_length: int = Field(default=2000, ge=20, le=10000)
     comment_rate_limit_per_hour: int = Field(default=30, gt=0, le=300)
@@ -196,6 +203,13 @@ class Settings(BaseSettings):
             raise ValueError("PUBLIC_APP_URL must be an absolute http or https URL.")
         return candidate
 
+    @field_validator("refresh_cookie_samesite", mode="before")
+    @classmethod
+    def normalize_cookie_samesite(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
     @property
     def email_delivery_configured(self) -> bool:
         return bool(self.smtp_host.strip() and self.smtp_from_email.strip())
@@ -224,6 +238,26 @@ class Settings(BaseSettings):
             validated.append(origin.rstrip("/"))
         return list(dict.fromkeys(validated))
 
+    @field_validator("allowed_hosts", mode="before")
+    @classmethod
+    def parse_allowed_hosts(cls, value: object) -> list[str]:
+        if isinstance(value, str):
+            hosts = [item.strip().lower() for item in value.split(",") if item.strip()]
+        elif isinstance(value, (list, tuple)):
+            hosts = [str(item).strip().lower() for item in value if str(item).strip()]
+        else:
+            raise ValueError(
+                "ALLOWED_HOSTS must be a comma-separated string or a list."
+            )
+        if any(
+            not host
+            or any(character in host for character in "/?#")
+            or any(character.isspace() for character in host)
+            for host in hosts
+        ):
+            raise ValueError("ALLOWED_HOSTS entries must be host names.")
+        return list(dict.fromkeys(hosts))
+
     @field_validator("storage_provider", "media_delivery", mode="before")
     @classmethod
     def normalize_storage_choice(cls, value: object) -> object:
@@ -241,7 +275,7 @@ class Settings(BaseSettings):
             path = BACKEND_ROOT / path
         return path
 
-    @field_validator("s3_endpoint_url", "s3_public_base_url")
+    @field_validator("s3_endpoint_url", "s3_public_base_url", "supabase_url")
     @classmethod
     def validate_optional_url(cls, value: str) -> str:
         candidate = value.strip().rstrip("/")
@@ -263,6 +297,23 @@ class Settings(BaseSettings):
                 )
             if _is_placeholder_secret(self.s3_secret_access_key):
                 raise ValueError("S3_SECRET_ACCESS_KEY must not be a placeholder.")
+        if self.storage_provider == "supabase":
+            if not self.supabase_url.strip():
+                raise ValueError("Supabase storage requires SUPABASE_URL.")
+            if not self.supabase_storage_bucket.strip():
+                raise ValueError(
+                    "Supabase storage requires SUPABASE_STORAGE_BUCKET."
+                )
+            if not self.supabase_service_role_key.strip():
+                raise ValueError("Supabase storage requires SUPABASE_SERVICE_ROLE_KEY.")
+            if _is_placeholder_secret(self.supabase_service_role_key):
+                raise ValueError(
+                    "SUPABASE_SERVICE_ROLE_KEY must not be a placeholder."
+                )
+            if self.media_delivery != "private":
+                raise ValueError(
+                    "Supabase Storage must use private file delivery."
+                )
         if self.environment != "production":
             return self
 
@@ -277,6 +328,14 @@ class Settings(BaseSettings):
         if not self.cors_origins or any("*" in origin for origin in self.cors_origins):
             raise ValueError(
                 "Production CORS origins must be an explicit allow-list without wildcards."
+            )
+        if not self.allowed_hosts or any("*" in host for host in self.allowed_hosts):
+            raise ValueError(
+                "Production ALLOWED_HOSTS must be an explicit host allow-list."
+            )
+        if self.storage_provider == "local":
+            raise ValueError(
+                "Production requires durable object storage, not local file storage."
             )
         if self.database_url == DEFAULT_DATABASE_URL:
             raise ValueError(

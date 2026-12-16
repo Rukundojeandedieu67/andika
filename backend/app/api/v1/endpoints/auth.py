@@ -10,7 +10,7 @@ from app.core.cookies import (
     clear_refresh_cookie,
     set_refresh_cookie,
 )
-from app.core.dependencies import CurrentUser, DatabaseSession
+from app.core.dependencies import CurrentUser, DatabaseSession, SettingsDep
 from app.core.rate_limit import (
     limit_forgot_password,
     limit_login,
@@ -155,13 +155,23 @@ def refresh(
     request: Request,
     response: Response,
     session: DatabaseSession,
+    settings: SettingsDep,
     payload: RefreshRequest | None = None,
 ) -> AccessTokenResponse:
     """Issue a new access token and replace the presented refresh token."""
 
+    body_token = payload.refresh_token if payload is not None else None
+    cookie_token = request.cookies.get(REFRESH_COOKIE_NAME)
+    if not (body_token and body_token.strip()) and cookie_token:
+        origin = request.headers.get("origin")
+        if origin not in settings.cors_origins:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This request origin is not allowed.",
+            )
     raw_token = _presented_refresh_token(
         request,
-        payload.refresh_token if payload is not None else None,
+        body_token,
     )
     if raw_token is None:
         raise HTTPException(

@@ -25,7 +25,7 @@ Create the local database:
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -c "CREATE DATABASE andika OWNER andika;"
 ```
 
-A Supabase PostgreSQL URL can be used instead. Keep the `postgresql+psycopg://` driver prefix, or use `postgresql://` and the application will normalize it.
+A Supabase PostgreSQL URL can be used instead. Keep the `postgresql+psycopg://` driver prefix, or use `postgresql://` and the application will normalize it. For Render, prefer Supabase's session pooler when a direct connection is not reachable; include `sslmode=require`. Transaction-pooler URLs on port 6543 are supported with psycopg prepared statements disabled.
 
 ## Migrate
 
@@ -106,7 +106,7 @@ Apply the taxonomy migration with the same Alembic command used for the rest of 
 
 Verified authors upload JPEG, PNG, and WebP files to `POST /api/v1/media/upload`. The default maximum size is 10 MB. Pillow checks the bytes, corrects EXIF orientation, drops EXIF metadata, and writes original, large, medium, and thumbnail renditions. Large, medium, and thumbnail files are WebP. Their pixel edges are maximums: 1600, 800, and 320. Proportions stay intact.
 
-`STORAGE_PROVIDER=local` writes to `MEDIA_STORAGE_DIR`, which defaults to `backend/var/media`. `STORAGE_PROVIDER=s3` uses `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. `S3_ENDPOINT_URL` is optional for S3-compatible services. `MEDIA_DELIVERY=private` returns signed URLs. `MEDIA_DELIVERY=public` uses `S3_PUBLIC_BASE_URL` when it is set. Local development leaves the S3 variables empty.
+`STORAGE_PROVIDER=local` writes to `MEDIA_STORAGE_DIR`, which defaults to `backend/var/media`. `STORAGE_PROVIDER=s3` uses the `S3_*` settings. `STORAGE_PROVIDER=supabase` uses `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET`. Supabase buckets must be private; files are delivered through authorization checks and time-limited signed URLs. Never put the service-role key in the frontend. `MEDIA_DELIVERY=public` is only supported for S3 deployments that intentionally expose every object in the configured public bucket.
 
 Authors attach their own ready images with `featured_image_id`. The older `featured_image` URL field still works. Public article responses include `featured_image_media`. A published article's image can be read without a token at `GET /api/v1/media/{media_id}/files/{variant}`. Deleting media never deletes an article. Media that an article still references cannot be removed. A failed storage delete does not mark the file as removed.
 
@@ -168,6 +168,10 @@ Suggestions require two characters, return at most 8 rows, and follow `SUGGESTIO
 `search_events` stores the query, type, result count, and time for a non-empty search. It has no account column. Recording a search deletes events older than 90 days. `GET /api/v1/search/admin/stats` returns 30-day aggregates for an administrator.
 
 The pytest suite matches `search_document` on SQLite, including one-character typos for longer words. Production queries stay in SQL.
+
+## Production deployment
+
+See [the production deployment guide](../docs/deployment.md) for Docker, Render pre-deploy migrations, Supabase PostgreSQL and Storage configuration, Vercel environment variables, and production CORS/cookie setup.
 
 ## Notifications
 

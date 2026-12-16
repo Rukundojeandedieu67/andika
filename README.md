@@ -46,6 +46,8 @@ andika/
 ```
 
 Operational detail for the API lives in [backend/README.md](backend/README.md).
+For the production Vercel, Render, Supabase, and Docker setup, follow
+[the deployment guide](docs/deployment.md).
 
 ## Run the API
 
@@ -85,9 +87,9 @@ copy .env.example .env
 npm run dev
 ```
 
-Open http://localhost:5173. `VITE_API_BASE_URL` stays `/api/v1`. Vite proxies `/api` to the local API so the refresh cookie can stay SameSite=Strict. Do not point the browser at `127.0.0.1:5173` and the API base at `localhost`, or the other way around.
+Open http://localhost:5173. `VITE_API_BASE_URL` stays `/api/v1` locally. Vite proxies `/api` to the local API so the refresh cookie can stay SameSite=Strict. For Vercel, set `VITE_API_BASE_URL` to the deployed Render API URL; see the deployment guide.
 
-`npm run build` writes `frontend/dist`. Serve that directory on the same origin as `/api`, or put a reverse proxy in front of both. The access token stays in memory. The refresh token is the HttpOnly cookie and must not be stored in localStorage or sessionStorage.
+`npm run build` writes `frontend/dist`. The frontend can deploy independently to Vercel and uses HTTP APIs; it does not depend on backend files. The access token stays in memory. The refresh token is an HttpOnly cookie and must not be stored in localStorage or sessionStorage.
 
 There is no user-directory API. Administration covers platform analytics, articles, categories, tags, comments, reports, media, search totals, and email delivery counts.
 

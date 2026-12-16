@@ -18,6 +18,7 @@ os.environ["AUTH_RATE_LIMIT_ENABLED"] = "false"
 os.environ["STORAGE_PROVIDER"] = "local"
 os.environ["MEDIA_STORAGE_DIR"] = tempfile.mkdtemp(prefix="andika-test-media-")
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+os.environ["ALLOWED_HOSTS"] = "localhost,127.0.0.1,testserver"
 
 from collections.abc import Iterator
 

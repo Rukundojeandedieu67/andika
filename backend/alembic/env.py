@@ -9,6 +9,7 @@ from __future__ import annotations
 import sys
 from logging.config import fileConfig
 from pathlib import Path
+from urllib.parse import urlparse
 
 from sqlalchemy import create_engine, pool
 
@@ -49,10 +50,13 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     """Run migrations against the configured PostgreSQL database."""
 
+    connect_args: dict[str, object] = {"connect_timeout": 3}
+    if urlparse(settings.database_url).port == 6543:
+        connect_args["prepare_threshold"] = None
     connectable = create_engine(
         settings.database_url,
         poolclass=pool.NullPool,
-        connect_args={"connect_timeout": 3},
+        connect_args=connect_args,
     )
     try:
         with connectable.connect() as connection:

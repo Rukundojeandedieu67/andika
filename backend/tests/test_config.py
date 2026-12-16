@@ -88,6 +88,11 @@ def test_production_rejects_unsafe_configuration(overrides: dict[str, object]) -
         "jwt_secret_key": "a" * 48,
         "database_url": "postgresql+psycopg://andika_app:s3cure-pass@db.internal:5432/andika",
         "cors_origins": ["https://andika.example"],
+        "allowed_hosts": ["andika-api.onrender.com"],
+        "storage_provider": "supabase",
+        "supabase_url": "https://project.supabase.co",
+        "supabase_service_role_key": "s" * 48,
+        "supabase_storage_bucket": "media",
     }
     values.update(overrides)
 
@@ -102,7 +107,29 @@ def test_production_accepts_explicit_configuration() -> None:
         jwt_secret_key="a" * 48,
         database_url="postgresql+psycopg://andika_app:s3cure-pass@db.internal:5432/andika",
         cors_origins=["https://andika.example"],
+        allowed_hosts=["andika-api.onrender.com"],
+        storage_provider="supabase",
+        supabase_url="https://project.supabase.co",
+        supabase_service_role_key="s" * 48,
+        supabase_storage_bucket="media",
+        refresh_cookie_samesite="none",
     )
 
     assert settings.is_production is True
     assert settings.database_url.startswith("postgresql+psycopg://")
+    assert settings.storage_provider == "supabase"
+    assert settings.refresh_cookie_samesite == "none"
+
+
+def test_supabase_storage_requires_credentials_and_private_delivery() -> None:
+    with pytest.raises(ValidationError):
+        Settings(storage_provider="supabase")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            storage_provider="supabase",
+            supabase_url="https://project.supabase.co",
+            supabase_service_role_key="service-role-key",
+            supabase_storage_bucket="media",
+            media_delivery="public",
+        )

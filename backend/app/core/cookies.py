@@ -25,7 +25,7 @@ def set_refresh_cookie(response: Response, token: str, settings: Settings) -> No
         max_age=settings.refresh_token_expire_days * 24 * 60 * 60,
         httponly=True,
         secure=settings.environment == "production",
-        samesite="strict",
+        samesite=settings.refresh_cookie_samesite,
         path=refresh_cookie_path(settings),
     )
 
@@ -36,5 +36,5 @@ def clear_refresh_cookie(response: Response, settings: Settings) -> None:
         path=refresh_cookie_path(settings),
         httponly=True,
         secure=settings.environment == "production",
-        samesite="strict",
+        samesite=settings.refresh_cookie_samesite,
     )

@@ -231,6 +231,20 @@ def test_login_refresh_logout_and_protected_profile(client: TestClient) -> None:
         database.close()
 
 
+def test_cookie_refresh_requires_an_allowed_browser_origin(client: TestClient) -> None:
+    _register(client)
+    _login(client)
+
+    denied = client.post("/api/v1/auth/refresh")
+    allowed = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert denied.status_code == 403
+    assert allowed.status_code == 200
+
+
 def test_logout_revokes_the_refresh_session(client: TestClient) -> None:
     _register(client)
     logged_in = _login(client)

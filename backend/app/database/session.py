@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Generator
+from urllib.parse import urlparse
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -29,12 +30,17 @@ def _create_engine() -> Engine:
             poolclass=StaticPool,
             echo=settings.debug,
         )
+    connect_args: dict[str, object] = {"connect_timeout": 3}
+    if urlparse(settings.database_url).port == 6543:
+        connect_args["prepare_threshold"] = None
     return create_engine(
         settings.database_url,
         pool_pre_ping=True,
         pool_size=5,
-        max_overflow=10,
-        connect_args={"connect_timeout": 3},
+        max_overflow=5,
+        pool_timeout=30,
+        pool_recycle=1800,
+        connect_args=connect_args,
         echo=settings.debug,
     )
 

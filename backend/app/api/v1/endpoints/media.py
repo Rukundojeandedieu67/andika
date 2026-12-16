@@ -266,7 +266,7 @@ def deliver_media(
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media not found.")
     storage = _storage()
-    if settings.storage_provider == "s3":
+    if settings.storage_provider in {"s3", "supabase"}:
         try:
             target = storage.get_url(rendition.storage_key)
         except StorageError as exc:

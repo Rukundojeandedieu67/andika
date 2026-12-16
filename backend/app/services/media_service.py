@@ -78,9 +78,7 @@ def store_upload(
 
     processed = process_image(data, declared_mime=declared_mime, settings=settings)
     media_id = uuid.uuid4()
-    provider = (
-        StorageProvider.S3 if settings.storage_provider == "s3" else StorageProvider.LOCAL
-    )
+    provider = StorageProvider(settings.storage_provider)
     original_key = _key(owner.id, media_id, f"original{processed.original.extension}")
     encoded = {
         MediaVariantKind.ORIGINAL: (original_key, processed.original),
