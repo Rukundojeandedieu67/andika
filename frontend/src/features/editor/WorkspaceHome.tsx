@@ -16,7 +16,7 @@ import { myPublications } from "@/services/publications"
 export function WorkspaceHome() {
   usePageTitle("Workspace")
   const { user } = useAuth()
-  const canWrite = Boolean(user?.is_verified && (user.role === "author" || user.role === "administrator"))
+  const canWrite = Boolean(user && (user.role === "author" || user.role === "administrator"))
   const articles = useQuery({
     queryKey: ["mine", "overview"],
     queryFn: () => collectMine(),
@@ -93,9 +93,7 @@ export function WorkspaceHome() {
         <div className="mt-6 rounded-3xl border border-line bg-paper-raised p-5">
           <h3 className="font-display text-2xl">Publishing tools aren’t available yet</h3>
           <p className="mt-2 text-sm text-ink-soft">
-            {user?.is_verified
-              ? `Your current role is ${user.role}. Ask an administrator about author access.`
-              : "Verify your email and ask an administrator about author access to use publishing tools and analytics."}
+            {`Your current role is ${user?.role ?? "reader"}. Ask an administrator about author access to use publishing tools and analytics.`}
           </p>
           <Link to="/account" className="mt-3 inline-block text-sm text-brand">View account</Link>
         </div>

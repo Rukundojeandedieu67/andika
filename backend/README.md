@@ -82,19 +82,19 @@ Password recovery and verification return the same message whether or not the ad
 
 ## Articles
 
-Article routes are under the `posts` tag. Readers can list and open published articles. Verified authors manage their own drafts, including publish, unpublish, archive, and soft delete. Verified administrators can manage every article. Drafts, archived articles, and deleted articles are excluded from public results. Changing the slug of a published article keeps the previous slug as a permanent redirect. Content edits are stored as numbered revisions for the owner and administrators. Changing only the category or tags does not create a revision.
+Article routes are under the `posts` tag. Readers can list and open published articles. Authors manage their own drafts, including publish, unpublish, archive, and soft delete. Administrators can manage every article. Email verification is not required. Drafts, archived articles, and deleted articles are excluded from public results. Changing the slug of a published article keeps the previous slug as a permanent redirect. Content edits are stored as numbered revisions for the owner and administrators. Changing only the category or tags does not create a revision.
 
 Public article lists accept `category` and `tag` slug filters. A category filter includes that category and its visible descendants. The two filters can be combined with the existing search and pagination parameters.
 
 ## Categories and tags
 
-Categories are global platform records managed by verified administrators. Authors select a category when creating or editing an article. They cannot create, rename, activate, or delete categories.
+Categories are global platform records managed by administrators. Authors select a category when creating or editing an article. They cannot create, rename, activate, or delete categories.
 
 Names are unique after collapsing whitespace and ignoring case. The stored name keeps the first saved capitalization. Slugs are unique. Nesting stops at three levels: a category cannot be its own parent, and it cannot be moved under one of its own children. Public responses omit an inactive category and any category whose parent is inactive.
 
 Deleting a category with children is rejected. Deleting a category with no children sets `category_id` to null on its articles. The articles are not deleted.
 
-Verified authors create reusable tags. Public tag routes return only tags attached to a published article. Administrators can list, rename, and delete every tag. Deleting a tag removes the article associations and leaves the articles in place.
+Authors create reusable tags. Public tag routes return only tags attached to a published article. Administrators can list, rename, and delete every tag. Deleting a tag removes the article associations and leaves the articles in place.
 
 Apply the taxonomy migration with the same Alembic command used for the rest of the schema:
 
@@ -104,7 +104,7 @@ Apply the taxonomy migration with the same Alembic command used for the rest of 
 
 ## Media
 
-Verified authors upload JPEG, PNG, and WebP files to `POST /api/v1/media/upload`. The default maximum size is 10 MB. Pillow checks the bytes, corrects EXIF orientation, drops EXIF metadata, and writes original, large, medium, and thumbnail renditions. Large, medium, and thumbnail files are WebP. Their pixel edges are maximums: 1600, 800, and 320. Proportions stay intact.
+Authors upload JPEG, PNG, and WebP files to `POST /api/v1/media/upload`. The default maximum size is 10 MB. Pillow checks the bytes, corrects EXIF orientation, drops EXIF metadata, and writes original, large, medium, and thumbnail renditions. Large, medium, and thumbnail files are WebP. Their pixel edges are maximums: 1600, 800, and 320. Proportions stay intact.
 
 `STORAGE_PROVIDER=local` writes to `MEDIA_STORAGE_DIR`, which defaults to `backend/var/media`. `STORAGE_PROVIDER=s3` uses the `S3_*` settings. `STORAGE_PROVIDER=supabase` uses `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET`. Supabase buckets must be private; files are delivered through authorization checks and time-limited signed URLs. Never put the service-role key in the frontend. `MEDIA_DELIVERY=public` is only supported for S3 deployments that intentionally expose every object in the configured public bucket.
 
@@ -122,7 +122,7 @@ Soft-deleting a comment hides its text. Public replies remain under the placehol
 
 ## Publications
 
-Verified users can open a publication with `POST /api/v1/publications`. The caller becomes the owner and keeps their existing platform role. Independent articles remain articles with no publication.
+Authenticated users can open a publication with `POST /api/v1/publications`. The caller becomes the owner and keeps their existing platform role. Independent articles remain articles with no publication. Email verification is not required.
 
 Membership roles are owner, editor, author, and contributor. Owners manage settings, members, invitations, and every article. Editors can update the description, website, contact email, and branding. They can invite authors and contributors when `editors_can_invite` is true, and they can review and publish articles. Authors write and submit their own articles. Contributors write and submit their own drafts. When `requires_review` is true, only an editor or the owner publishes. When it is false, an author may publish their own draft. Contributors never publish.
 
@@ -130,7 +130,7 @@ Article URLs stay `GET /api/v1/posts/{slug}`. Slugs remain unique for the whole 
 
 Editorial state is stored separately from draft, published, and archived. The values are `draft`, `submitted`, `in_review`, `changes_requested`, `approved`, and `published`. Submit, start review, request changes, and approve are `POST` routes under `/api/v1/posts/{post_id}/`. Publishing still uses the existing publish route and still records content revisions. Each editorial change is appended to `editorial_events`.
 
-Invitations expire after `INVITATION_EXPIRE_HOURS` (72). Only the SHA-256 hash is stored. The message uses the same fragment link as other account email. Acceptance checks the hash, expiry, single use, verified email, and an exact email match. New invitations are limited to `INVITATION_RATE_LIMIT_PER_HOUR` (20) and acceptance attempts to `INVITATION_ACCEPT_RATE_LIMIT_PER_HOUR` (10) while `AUTH_RATE_LIMIT_ENABLED` is true. Without SMTP, the response says email delivery is not configured. In development the unsent copy is under `backend/var/mail/`.
+Invitations expire after `INVITATION_EXPIRE_HOURS` (72). Only the SHA-256 hash is stored. The message uses the same fragment link as other account email. Acceptance checks the hash, expiry, single use, and an exact email match; email verification is not required. New invitations are limited to `INVITATION_RATE_LIMIT_PER_HOUR` (20) and acceptance attempts to `INVITATION_ACCEPT_RATE_LIMIT_PER_HOUR` (10) while `AUTH_RATE_LIMIT_ENABLED` is true. Without SMTP, the response says email delivery is not configured. In development the unsent copy is under `backend/var/mail/`.
 
 Publication management changes are appended to `publication_audit_logs`. Owners and editors can read that log. The API has no route to edit or delete it. A platform administrator can suspend an active publication, or reinstate a suspended one, by sending `status` on `PATCH /api/v1/publications/{publication_id}`. Owners archive and restore with the archive and restore routes.
 
@@ -196,7 +196,7 @@ Dates are UTC. Weeks start on Monday and months on the first day. The default wi
 
 `engagement_rate` is public comments divided by views, multiplied by 100, or 0 when views are 0. Views are stored read events, not unique readers. The view endpoint already drops owner self-views, duplicates inside `VIEW_DEDUP_HOURS`, health-check clients, and articles that are not publicly listed.
 
-Author routes require a verified account and always use the caller's articles. Publication owners and editors see the publication's published articles. Authors and contributors see only their own articles in that publication. Suspended and removed members are rejected. A platform administrator does not gain publication analytics by role. Admin routes require a platform administrator. An active user is an active account that signed in during the window.
+Author routes require the author role and always use the caller's articles. Publication owners and editors see the publication's published articles. Authors and contributors see only their own articles in that publication. Suspended and removed members are rejected. A platform administrator does not gain publication analytics by role. Admin routes require a platform administrator. An active user is an active account that signed in during the window.
 
 CSV routes stream `text/csv`, prefix formula-like cells with a quote, and stop author or publication files at 5,000 rows. They do not include email addresses or visitor hashes.
 

@@ -293,7 +293,7 @@ def test_administrator_can_manage_articles_others_cannot(client: TestClient) -> 
     assert admin_history.json()[0]["excerpt"] == "A short summary"
 
 
-def test_unverified_author_cannot_publish(client: TestClient) -> None:
+def test_unverified_author_can_create_a_draft(client: TestClient) -> None:
     _register(client, "Nova", "nova.posts@example.com")
     _promote("nova.posts@example.com", UserRole.AUTHOR, verified=False)
     token = _login(client, "nova.posts@example.com")
@@ -302,5 +302,5 @@ def test_unverified_author_cannot_publish(client: TestClient) -> None:
         headers=_auth(token),
         json={"title": "Unverified Draft Title", "content": "Body"},
     )
-    assert response.status_code == 403
-    assert response.json()["error"]["message"] == "Email verification is required."
+    assert response.status_code == 201
+    assert response.json()["title"] == "Unverified Draft Title"

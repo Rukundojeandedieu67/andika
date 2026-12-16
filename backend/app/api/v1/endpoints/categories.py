@@ -1,6 +1,6 @@
 """Public and administrative category routes.
 
-Categories are global platform resources. Verified administrators create,
+Categories are global platform resources. Administrators create,
 edit, activate, and delete them. Authors select an existing category when
 editing an article and cannot change the catalog.
 """

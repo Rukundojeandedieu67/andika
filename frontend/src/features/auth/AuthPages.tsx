@@ -228,7 +228,7 @@ export function AcceptInvitationPage() {
     }
   }
   if (status !== "authenticated") {
-    return <AuthShell title="Accept invitation"><p>Sign in with the verified account that matches the invitation email, then return to this link.</p><Link to="/login" state={{ from: "/invitations/accept" }} className="text-brand">Sign in</Link></AuthShell>
+    return <AuthShell title="Accept invitation"><p>Sign in with the account whose email matches the invitation, then return to this link.</p><Link to="/login" state={{ from: "/invitations/accept" }} className="text-brand">Sign in</Link></AuthShell>
   }
   return (
     <AuthShell title="Accept invitation">

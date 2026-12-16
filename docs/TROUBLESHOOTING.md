@@ -34,7 +34,7 @@ Configure SMTP variables. If SMTP is absent, development writes unsent mail unde
 
 ## Media upload or deletion fails
 
-Confirm verified author/admin access, supported JPEG/PNG/WebP content, upload limits, provider credentials, and private Supabase bucket settings. An attached image must be detached before deletion.
+Confirm author/admin role access, supported JPEG/PNG/WebP content, upload limits, provider credentials, and private Supabase bucket settings. Email verification is not required. An attached image must be detached before deletion.
 
 ## Frontend API calls fail
 

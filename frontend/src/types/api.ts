@@ -404,6 +404,25 @@ export interface ReportRead {
   reporter: AuthorPublic
 }
 
+export interface PostEngagement {
+  like_count: number
+  comment_count: number
+  liked_by_me: boolean
+}
+
+export interface PostReportRead {
+  id: string
+  post_id: string
+  reason: ReportReason
+  description: string | null
+  status: ReportStatus
+  created_at: string
+  reviewed_at: string | null
+  resolution_details: string | null
+  reporter: AuthorPublic
+  post: { id: string; title: string; slug: string }
+}
+
 export interface ModerationLog {
   id: string
   moderator_id: string

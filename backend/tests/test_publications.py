@@ -115,17 +115,20 @@ def _expire(email: str) -> None:
         database.close()
 
 
-def test_verified_reader_opens_a_publication_without_a_platform_role(client: TestClient) -> None:
+def test_unverified_reader_can_open_a_publication_without_a_platform_role(
+    client: TestClient,
+) -> None:
     guest = client.post("/api/v1/publications", json={"name": "Hidden Press"})
     assert guest.status_code == 401
     _register(client, "Nia", "nia.pub@example.com")
     unverified = _login(client, "nia.pub@example.com")
-    blocked = client.post(
+    created_without_verification = client.post(
         "/api/v1/publications",
         headers=_auth(unverified),
         json={"name": "Hidden Press"},
     )
-    assert blocked.status_code == 403
+    assert created_without_verification.status_code == 201
+    assert created_without_verification.json()["name"] == "Hidden Press"
 
     token = _verified_reader(client, "NiaOwner", "nia.owner@example.com")
     created = _create_publication(client, token, slug="north-review")
@@ -334,9 +337,11 @@ def test_invitations_are_single_use_and_do_not_grant_platform_power(client: Test
     _register(client, "Pending", "pending.pub@example.com")
     pending = _login(client, "pending.pub@example.com")
     _invite(client, owner, publication_id, "pending.pub@example.com", "author")
-    unverified = _accept(client, pending, _token_for(client, "pending.pub@example.com"))
-    assert unverified.status_code == 403
-    assert unverified.json()["error"]["message"] == "Email verification is required."
+    accepted_without_verification = _accept(
+        client, pending, _token_for(client, "pending.pub@example.com")
+    )
+    assert accepted_without_verification.status_code == 200
+    assert accepted_without_verification.json()["role"] == "author"
 
     _expire("guest.pub@example.com")
     expired = _accept(client, guest, raw)

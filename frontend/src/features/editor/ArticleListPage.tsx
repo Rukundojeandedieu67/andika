@@ -19,7 +19,7 @@ export function ArticleListPage() {
   const page = Number(params.get("page") || 1)
   const search = params.get("q") || ""
   const status = (params.get("status") || "") as PostStatus | ""
-  const canWrite = Boolean(user?.is_verified && (user.role === "author" || user.role === "administrator"))
+  const canWrite = Boolean(user && (user.role === "author" || user.role === "administrator"))
   const listed = useQuery({
     queryKey: ["mine", page, search],
     queryFn: () => listMine({ page, page_size: 20, search: search || undefined }),
@@ -31,7 +31,7 @@ export function ArticleListPage() {
     enabled: canWrite && Boolean(status),
   })
   if (user && !canWrite) {
-    return <EmptyState title="Verified author required" body="The article list is available to verified authors and administrators. Readers and unverified accounts cannot open it." />
+    return <EmptyState title="Author or administrator required" body="The article list is available to authors and administrators. Ask an administrator about author access." />
   }
   const items = status
     ? (filtered.data?.items ?? []).filter((item) => item.status === status)

@@ -11,18 +11,22 @@ from app.core.config import get_settings
 from app.core.dependencies import (
     AdminUser,
     AuthorUser,
+    CurrentUser,
     DatabaseSession,
     OptionalUser,
     SettingsDep,
     VerifiedUser,
 )
+from app.core.rate_limit import limit_reports
 from app.models.post import Post, PostStatus
 from app.schemas.common import ErrorResponse
 from app.schemas.editorial import ChangeRequest
 from app.schemas.post import PostCreate, PostListParams, PostPage, PostRead, PostUpdate
+from app.schemas.post_engagement import PostEngagementRead
+from app.schemas.moderation import PostReportRead, ReportCreate
 from app.schemas.post_revision import PostRevisionRead
 from app.schemas.search import ArticleCardPage
-from app.services import editorial_service, post_service, search_service
+from app.services import editorial_service, post_engagement_service, post_service, search_service
 from app.services.exceptions import ServiceError
 
 router = APIRouter()
@@ -90,6 +94,98 @@ def create_post(
         post = post_service.create_draft(session, author, payload)
     except ServiceError as exc:
         _raise_service_error(exc)
+
+
+@router.get(
+    "/{post_id}/engagement",
+    response_model=PostEngagementRead,
+    summary="Read public post engagement",
+    responses=_ERRORS,
+)
+def read_engagement(
+    post_id: UUID,
+    session: DatabaseSession,
+    viewer: OptionalUser,
+) -> PostEngagementRead:
+    """Return reaction and comment totals without exposing who reacted."""
+
+    try:
+        likes, comments, liked_by_me = post_engagement_service.engagement(
+            session, post_id, viewer
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    return PostEngagementRead(
+        like_count=likes,
+        comment_count=comments,
+        liked_by_me=liked_by_me,
+    )
+
+
+@router.post(
+    "/{post_id}/like",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Like a published post",
+    responses=_ERRORS,
+)
+def like_post(
+    post_id: UUID, actor: CurrentUser, session: DatabaseSession
+) -> Response:
+    """Add one like for the authenticated user."""
+
+    try:
+        post_engagement_service.like_post(session, post_id, actor)
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/{post_id}/like",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove a post like",
+    responses=_ERRORS,
+)
+def unlike_post(
+    post_id: UUID, actor: CurrentUser, session: DatabaseSession
+) -> Response:
+    """Remove the authenticated user's like, if present."""
+
+    try:
+        post_engagement_service.unlike_post(session, post_id, actor)
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{post_id}/report",
+    response_model=PostReportRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Report a published post",
+    responses=_ERRORS,
+)
+def report_post(
+    post_id: UUID,
+    payload: ReportCreate,
+    actor: CurrentUser,
+    session: DatabaseSession,
+    settings: SettingsDep,
+) -> PostReportRead:
+    """Submit a review request without changing the post's visibility."""
+
+    limit_reports(settings, str(actor.id))
+    try:
+        report = post_engagement_service.create_post_report(
+            session,
+            post_id=post_id,
+            reporter=actor,
+            reason=payload.reason,
+            description=payload.description,
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    return PostReportRead.model_validate(report)
     return PostRead.model_validate(post)
 
 

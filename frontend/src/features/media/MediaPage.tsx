@@ -44,7 +44,7 @@ export function MediaPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-4xl">Media Library</h2>
-          <p className="mt-2 max-w-2xl text-sm text-ink-soft">Verified authors and administrators can upload JPEG, PNG, and WebP images up to 10 MB. An upload stays in this library until an article saves it as the featured image.</p>
+          <p className="mt-2 max-w-2xl text-sm text-ink-soft">Authors and administrators can upload JPEG, PNG, and WebP images up to 10 MB. An upload stays in this library until an article saves it as the featured image.</p>
         </div>
         <label className="inline-flex h-11 cursor-pointer items-center rounded-full bg-forest px-4 text-sm text-white">
           Upload Media

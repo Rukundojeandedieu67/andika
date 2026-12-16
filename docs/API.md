@@ -11,7 +11,7 @@ The authoritative route contract is the running FastAPI OpenAPI document. This p
 
 ## Authentication
 
-Send access tokens as `Authorization: Bearer <access-token>`. Refresh tokens may arrive in the HttpOnly `andika_refresh_token` cookie or in a login-specific request body where a route accepts it. Protected routes return `401` for invalid, expired, inactive, or revoked sessions and `403` for insufficient role or verification.
+Send access tokens as `Authorization: Bearer <access-token>`. Refresh tokens may arrive in the HttpOnly `andika_refresh_token` cookie or in a login-specific request body where a route accepts it. Protected routes return `401` for invalid, expired, inactive, or revoked sessions and `403` for insufficient role.
 
 See [AUTHENTICATION.md](AUTHENTICATION.md).
 
@@ -20,16 +20,16 @@ See [AUTHENTICATION.md](AUTHENTICATION.md).
 | Group | Example routes | Access |
 |---|---|---|
 | Health/system | `GET /health`, `GET /health/database`, `GET /system` | Public |
-| Auth | register, login, refresh, logout, password reset, verification | Public except logout |
+| Auth | register, login, refresh, logout, password reset, optional email verification | Public except logout |
 | Users | `GET/PATCH /users/me` | Authenticated |
 | Posts | public article feeds, owner/editorial operations, revisions, views | Mixed |
-| Categories/tags | public listings; create/update/admin operations | Public or verified roles |
-| Media | upload, metadata, signed variants, administration | Verified author/admin or public for eligible article images |
+| Categories/tags | public listings; create/update/admin operations | Public or role-restricted |
+| Media | upload, metadata, signed variants, administration | Author/admin or public for eligible article images |
 | Publications | publication management, membership, invitations, editorial queue | Public and member/owner/editor roles |
 | Comments | public comments, replies, reports, moderation | Mixed |
 | Search/discovery | suggestions, search, authors/publications/articles discovery | Public |
 | Notifications | notification list, read state, preferences, delivery stats | Authenticated/admin |
-| Analytics | author, publication, platform analytics and CSV exports | Verified author/publication role/admin |
+| Analytics | author, publication, platform analytics and CSV exports | Author/publication role/admin |
 | Chats | conversations and messages | Authenticated participant |
 | Moderation | comment reports, moderation status, audit logs | Administrators/article authors as applicable |
 

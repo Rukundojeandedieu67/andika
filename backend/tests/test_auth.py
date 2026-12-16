@@ -486,12 +486,9 @@ def test_role_dependencies_reject_readers_and_allow_admins() -> None:
 
     reader.role = UserRole.AUTHOR
     reader.is_verified = False
-    with pytest.raises(HTTPException) as unverified:
-        get_current_author(reader)
-    assert unverified.value.detail == "Email verification is required."
+    assert get_current_author(reader) is reader
 
     reader.role = UserRole.ADMIN
-    reader.is_verified = True
     assert get_current_author(reader) is reader
     assert get_current_admin(reader) is reader
 

@@ -17,7 +17,7 @@ import { AnalyticsFilters, AnalyticsNotes } from "@/features/analytics/AuthorAna
 import { listAllPosts } from "@/services/content"
 import { adminCategories, createCategory, deleteCategory, setCategoryStatus } from "@/services/taxonomy"
 import { adminDeleteMedia, adminMedia } from "@/services/media"
-import { adminComments, adminModerate, adminReports, adminReviewReport, deliveryStats, moderationLogs } from "@/services/community"
+import { adminComments, adminModerate, adminPostReports, adminReports, adminReviewPostReport, adminReviewReport, deliveryStats, moderationLogs } from "@/services/community"
 import { adminTags, deleteTag } from "@/services/taxonomy"
 import { searchStats } from "@/services/content"
 import { preferredVariant } from "@/lib/media-url"
@@ -246,10 +246,30 @@ export function AdminCommentsPage() {
 
 export function AdminReportsPage() {
   const query = useQuery({ queryKey: ["admin-reports"], queryFn: () => adminReports({ page: 1, page_size: 20, status: "open" }) })
+  const postReports = useQuery({
+    queryKey: ["admin-post-reports"],
+    queryFn: () => adminPostReports({ page: 1, page_size: 20, status: "open" }),
+  })
   return (
     <div>
       <h2 className="font-display text-4xl">Reports</h2>
       <p className="text-sm text-ink-soft">Reporter email addresses are not returned.</p>
+      <h3 className="mt-6 font-display text-2xl">Reported posts</h3>
+      {postReports.error ? <ErrorState error={postReports.error} onRetry={() => void postReports.refetch()} /> : null}
+      {postReports.data?.items.map((report) => (
+        <article key={report.id} className="mt-3 rounded-2xl border border-line p-4 text-sm">
+          <Link to={`/articles/${report.post.slug}`} className="font-medium">{report.post.title}</Link>
+          <p>{report.reason} · {report.status} · reported by {report.reporter.username}</p>
+          {report.description ? <p className="mt-1">{report.description}</p> : null}
+          {report.status === "open" ? (
+            <div className="mt-2 flex gap-2">
+              <Button size="sm" onClick={() => adminReviewPostReport(report.id, "resolved").then(() => postReports.refetch()).catch((error: unknown) => toast.error(toApiError(error).message))}>Resolve</Button>
+              <Button size="sm" variant="secondary" onClick={() => adminReviewPostReport(report.id, "dismissed").then(() => postReports.refetch()).catch((error: unknown) => toast.error(toApiError(error).message))}>Dismiss</Button>
+            </div>
+          ) : null}
+        </article>
+      ))}
+      {postReports.data?.items.length === 0 ? <EmptyState title="No reported posts" body="New post reports will appear here for review." /> : null}
       {query.data?.items.map((report) => (
         <div key={report.id} className="mt-3 text-sm">
           {report.reason} · {report.status} · {report.reporter.username}

@@ -98,7 +98,7 @@ class PublicationPage(BaseModel):
 
 
 class PublicationCreate(BaseModel):
-    """Fields accepted when a verified user opens a publication."""
+    """Fields accepted when an authenticated user opens a publication."""
 
     model_config = ConfigDict(extra="forbid")
 

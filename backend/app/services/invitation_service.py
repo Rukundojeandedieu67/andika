@@ -161,7 +161,7 @@ def revoke_invitation(
 def accept_invitation(
     session: Session, actor: User, token: str
 ) -> PublicationMembership:
-    """Accept a single-use invitation when the account email matches and is verified."""
+    """Accept a single-use invitation when the account email matches."""
 
     invitation = InvitationRepository(session).get_by_hash(
         hash_opaque_token(token.strip()), lock=True
@@ -181,8 +181,6 @@ def accept_invitation(
         raise ConflictError("This invitation has already been used.")
     if invitation.status is not InvitationStatus.PENDING:
         raise ConflictError("This invitation is no longer valid.")
-    if not actor.is_verified:
-        raise ServiceError("Email verification is required.", 403)
     if actor.email.casefold() != invitation.email_key:
         raise ServiceError(
             "This invitation was sent to a different email address.", 403

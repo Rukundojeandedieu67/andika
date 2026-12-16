@@ -87,7 +87,7 @@ After deployment verify:
 1. `GET /api/v1/health`
 2. `GET /api/v1/health/database`
 3. `/docs` and `/api/v1/openapi.json`
-4. registration and verification
+4. registration (email verification is optional)
 5. login, refresh, and logout
 6. private media upload and signed delivery
 7. CORS from the Vercel origin

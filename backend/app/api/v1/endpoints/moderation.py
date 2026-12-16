@@ -12,6 +12,7 @@ from app.models.comment_report import ReportStatus
 from app.repositories.comment_report_repository import CommentReportRepository
 from app.repositories.comment_repository import CommentRepository
 from app.repositories.moderation_repository import ModerationRepository
+from app.repositories.post_report_repository import PostReportRepository
 from app.schemas.common import ErrorResponse
 from app.schemas.moderation import (
     ModerationComment,
@@ -19,11 +20,15 @@ from app.schemas.moderation import (
     ModerationLogPage,
     ModerationLogRead,
     ModerationStatusUpdate,
+    PostReportPage,
+    PostReportRead,
+    PostReportUpdate,
     ReportPage,
     ReportRead,
     ReportUpdate,
 )
 from app.services import moderation_service
+from app.services import post_engagement_service
 from app.services.exceptions import ServiceError
 
 router = APIRouter()
@@ -138,6 +143,67 @@ def list_reports(
         page_size=page_size,
         total=total,
     )
+
+
+@router.get(
+    "/post-reports",
+    response_model=PostReportPage,
+    summary="List reports against posts",
+    responses=_ERRORS,
+)
+def list_post_reports(
+    _: AdminUser,
+    session: DatabaseSession,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    report_status: Annotated[ReportStatus | None, Query(alias="status")] = None,
+    post_id: UUID | None = None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
+) -> PostReportPage:
+    """Return paginated post reports with post context for triage."""
+
+    items, total = PostReportRepository(session).page(
+        page=page,
+        page_size=page_size,
+        status=report_status,
+        post_id=post_id,
+        created_from=created_from,
+        created_to=created_to,
+    )
+    return PostReportPage(
+        items=[PostReportRead.model_validate(item) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.patch(
+    "/post-reports/{report_id}",
+    response_model=PostReportRead,
+    summary="Review a post report",
+    responses=_ERRORS,
+)
+def review_post_report(
+    report_id: UUID,
+    payload: PostReportUpdate,
+    admin: AdminUser,
+    session: DatabaseSession,
+) -> PostReportRead:
+    """Record a moderator decision; reviewing a report does not alter its post."""
+
+    try:
+        report = post_engagement_service.review_post_report(
+            session,
+            report_id=report_id,
+            actor=admin,
+            status=payload.status,
+            resolution_details=payload.resolution_details,
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    return PostReportRead.model_validate(report)
 
 
 @router.patch(

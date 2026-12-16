@@ -48,15 +48,14 @@ export function MyPublicationsPage() {
   const query = useQuery({
     queryKey: ["my-publications"],
     queryFn: () => myPublications(1),
-    enabled: Boolean(user?.is_verified),
+    enabled: Boolean(user),
   })
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-4xl">Publications</h2>
-        {user?.is_verified ? <Link to="/workspace/publications/new" className="rounded-full bg-brand px-4 py-2 text-paper-raised">New publication</Link> : null}
+        {user ? <Link to="/workspace/publications/new" className="rounded-full bg-brand px-4 py-2 text-paper-raised">New publication</Link> : null}
       </div>
-      {user && !user.is_verified ? <p className="mt-4 text-sm text-ink-soft">Verify your email before creating or managing a publication.</p> : null}
       <div className="mt-6 grid gap-3">
         {query.data?.items.map((item) => (
           <Link key={item.id} to={`/workspace/publications/${item.id}`} className="rounded-2xl border border-line px-4 py-3">
@@ -64,14 +63,13 @@ export function MyPublicationsPage() {
           </Link>
         ))}
       </div>
-      {query.data && query.data.items.length === 0 ? <EmptyState title="No publications" body="A verified account can create one. You become its owner." /> : null}
+      {query.data && query.data.items.length === 0 ? <EmptyState title="No publications" body="Create a publication to become its owner." /> : null}
       {query.error ? <p className="mt-4 text-sm">{toApiError(query.error).message}</p> : null}
     </div>
   )
 }
 
 export function NewPublicationPage() {
-  const { user } = useAuth()
   const navigate = useNavigate()
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
@@ -86,7 +84,6 @@ export function NewPublicationPage() {
       toast.error(toApiError(error).message)
     }
   }
-  if (!user?.is_verified) return <p>Verify your email before creating a publication. Creating one does not change your platform role.</p>
   return (
     <form className="grid max-w-xl gap-4" onSubmit={submit}>
       <h2 className="font-display text-4xl">New publication</h2>

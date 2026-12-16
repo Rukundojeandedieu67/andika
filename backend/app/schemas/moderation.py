@@ -117,6 +117,63 @@ class ReportPage(BaseModel):
     total: int
 
 
+class PostReportUpdate(BaseModel):
+    """A moderator's decision and optional resolution details."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: ReportStatus
+    resolution_details: str | None = None
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, value: ReportStatus) -> ReportStatus:
+        if value is ReportStatus.OPEN:
+            raise ValueError("Choose resolved or dismissed.")
+        return value
+
+    @field_validator("resolution_details")
+    @classmethod
+    def validate_resolution_details(cls, value: str | None) -> str | None:
+        return _optional_text(value, max_length=500, label="Resolution details")
+
+
+class PostReportArticle(BaseModel):
+    """Minimal post context for report triage."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    slug: str
+
+
+class PostReportRead(BaseModel):
+    """A post report visible to administrators."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    post_id: UUID
+    reason: ReportReason
+    description: str | None
+    status: ReportStatus
+    created_at: datetime
+    reviewed_at: datetime | None
+    resolution_details: str | None
+    reporter: AuthorPublic
+    post: PostReportArticle
+
+
+class PostReportPage(BaseModel):
+    """One page of post reports."""
+
+    items: list[PostReportRead]
+    page: int
+    page_size: int
+    total: int
+
+
 class ModerationLogRead(BaseModel):
     """One immutable moderation decision."""
 

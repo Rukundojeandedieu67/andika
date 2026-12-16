@@ -221,8 +221,11 @@ def test_author_overview_counts_own_published_work(client: TestClient) -> None:
 
     guest = client.get("/api/v1/analytics/author/overview")
     assert guest.status_code == 401
-    blocked = client.get("/api/v1/analytics/author/overview", headers=_auth(unverified))
-    assert blocked.status_code == 403
+    available_without_verification = client.get(
+        "/api/v1/analytics/author/overview", headers=_auth(unverified)
+    )
+    assert available_without_verification.status_code == 200
+    assert available_without_verification.json()["published_articles"] == 0
 
     overview = client.get("/api/v1/analytics/author/overview", headers=_auth(author))
     assert overview.status_code == 200, overview.text

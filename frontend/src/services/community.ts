@@ -13,6 +13,7 @@ import type {
   ReportRead,
   ReportReason,
   ReportStatus,
+  PostReportRead,
 } from "@/types/api"
 
 export async function listComments(postId: string, page = 1) {
@@ -114,6 +115,23 @@ export async function adminReports(params: Record<string, string | number | unde
 
 export async function adminReviewReport(reportId: string, status: ReportStatus) {
   const { data } = await api.patch<ReportRead>(`/moderation/reports/${reportId}`, { status })
+  return data
+}
+
+export async function adminPostReports(params: Record<string, string | number | undefined>) {
+  const { data } = await api.get<Page<PostReportRead>>("/moderation/post-reports", { params })
+  return data
+}
+
+export async function adminReviewPostReport(
+  reportId: string,
+  status: ReportStatus,
+  resolutionDetails?: string,
+) {
+  const { data } = await api.patch<PostReportRead>(`/moderation/post-reports/${reportId}`, {
+    status,
+    resolution_details: resolutionDetails || null,
+  })
   return data
 }
 

@@ -8,6 +8,9 @@ import type {
   EditorialPostDetail,
   Page,
   PostRead,
+  PostEngagement,
+  PostReportRead,
+  ReportReason,
   PostRevision,
   PublicationCard,
   SearchResponse,
@@ -35,6 +38,27 @@ export async function recordView(slug: string) {
 
 export async function relatedArticles(postId: string) {
   const { data } = await api.get<Page<ArticleCard>>(`/posts/${postId}/related`)
+  return data
+}
+
+export async function postEngagement(postId: string) {
+  const { data } = await api.get<PostEngagement>(`/posts/${postId}/engagement`)
+  return data
+}
+
+export async function likePost(postId: string) {
+  await api.post(`/posts/${postId}/like`)
+}
+
+export async function unlikePost(postId: string) {
+  await api.delete(`/posts/${postId}/like`)
+}
+
+export async function reportPost(postId: string, reason: ReportReason, description?: string) {
+  const { data } = await api.post<PostReportRead>(`/posts/${postId}/report`, {
+    reason,
+    description: description || null,
+  })
   return data
 }
 

@@ -78,7 +78,7 @@ export function EditorPage() {
   const publications = useQuery({
     queryKey: ["my-publications"],
     queryFn: () => myPublications(1),
-    enabled: Boolean(user?.is_verified),
+    enabled: Boolean(user),
   })
   const media = useQuery({
     queryKey: ["media", "mine"],
@@ -137,7 +137,7 @@ export function EditorPage() {
   const membership = useQuery({
     queryKey: ["publication-manage", publicationId],
     queryFn: () => managePublication(publicationId!),
-    enabled: Boolean(publicationId) && Boolean(user?.is_verified),
+    enabled: Boolean(publicationId) && Boolean(user),
     retry: false,
   })
   const publicationRole = membership.data?.caller_role
@@ -308,7 +308,7 @@ export function EditorPage() {
                 )
               })}
             </div>
-            <p className="mt-2 text-xs text-ink-soft">The public list includes tags already used on a published article. A verified author can create another tag. An article can have 20.</p>
+            <p className="mt-2 text-xs text-ink-soft">The public list includes tags already used on a published article. Authors can create another tag. An article can have 20.</p>
             {canOwnList ? (
               <button type="button" className="mt-2 text-sm text-brand" onClick={() => {
                 const name = window.prompt("New tag name")

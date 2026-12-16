@@ -22,6 +22,8 @@ from app.models.notification import (
     NotificationType,
 )
 from app.models.post import Post, PostRedirect, PostStatus
+from app.models.post_reaction import PostReaction
+from app.models.post_report import PostReport
 from app.models.post_revision import PostRevision
 from app.models.publication import (
     InvitationStatus,
@@ -65,6 +67,8 @@ __all__ = [
     "NotificationType",
     "PasswordResetToken",
     "Post",
+    "PostReaction",
+    "PostReport",
     "PostRedirect",
     "PostRevision",
     "PostStatus",

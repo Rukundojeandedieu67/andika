@@ -41,7 +41,7 @@ export function AccountPage() {
     <main className="mx-auto max-w-2xl px-4 py-10">
       <h1 className="font-display text-5xl">Profile</h1>
       <p className="mt-2 text-ink-soft">
-        {user.role} · {user.is_verified ? "email verified" : "email not verified"}
+        {user.role} · {user.is_verified ? "email verified" : "email not verified (optional)"}
       </p>
       {!user.is_verified ? (
         <button
@@ -53,7 +53,7 @@ export function AccountPage() {
               .catch((error: unknown) => toast.error(toApiError(error).message))
           }
         >
-          Resend verification
+          Resend optional verification
         </button>
       ) : null}
       <form className="mt-8 grid gap-4" onSubmit={submit}>
@@ -72,7 +72,7 @@ export function AccountPage() {
         <Button type="submit">Save profile</Button>
       </form>
       <p className="mt-6 text-sm text-ink-soft">
-        Role, verification, and password are not changed on this form. Password resets use the email link.
+        Role, verification, and password are not changed on this form. Email verification is optional. Password resets use the email link.
       </p>
     </main>
   )

@@ -12,7 +12,15 @@ import { usePageTitle } from "@/hooks/usePageTitle"
 import { displayName, formatDate, readingLabel } from "@/lib/format"
 import { toApiError } from "@/lib/errors"
 import { preferredVariant, resolveMediaUrl } from "@/lib/media-url"
-import { readPublished, recordView, relatedArticles } from "@/services/content"
+import {
+  likePost,
+  postEngagement,
+  readPublished,
+  recordView,
+  relatedArticles,
+  reportPost,
+  unlikePost,
+} from "@/services/content"
 import {
   authorModerate,
   authorModeration,
@@ -69,6 +77,7 @@ export function ArticlePage() {
         {" · "}
         {readingLabel(post.reading_time)}
       </p>
+      <PostEngagement postId={post.id} />
       <div className="mt-8">
         <ArticleBody content={post.content} />
       </div>
@@ -84,6 +93,90 @@ export function ArticlePage() {
       <Comments postId={post.id} allow={post.allow_comments} authorId={post.author.id} />
       <Related postId={post.id} />
     </main>
+  )
+}
+
+function PostEngagement({ postId }: { postId: string }) {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const [reason, setReason] = useState<ReportReason>("spam")
+  const [description, setDescription] = useState("")
+  const engagement = useQuery({
+    queryKey: ["post-engagement", postId],
+    queryFn: () => postEngagement(postId),
+  })
+  const react = useMutation({
+    mutationFn: (alreadyLiked: boolean) =>
+      alreadyLiked ? unlikePost(postId) : likePost(postId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["post-engagement", postId] }),
+    onError: (error) => toast.error(toApiError(error).message),
+  })
+  const report = useMutation({
+    mutationFn: () => reportPost(postId, reason, description),
+    onSuccess: () => {
+      setDescription("")
+      toast.success("Post reported. It remains visible while it is reviewed.")
+    },
+    onError: (error) => toast.error(toApiError(error).message),
+  })
+
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
+      <span>{engagement.data?.like_count ?? 0} likes</span>
+      <span>{engagement.data?.comment_count ?? 0} comments</span>
+      {user ? (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={react.isPending || engagement.isLoading}
+            onClick={() => react.mutate(engagement.data?.liked_by_me ?? false)}
+          >
+            {engagement.data?.liked_by_me ? "Unlike" : "Like"}
+          </Button>
+          <details className="basis-full">
+            <summary className="cursor-pointer">Report this post</summary>
+            <form
+              className="mt-2 flex flex-wrap items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                report.mutate()
+              }}
+            >
+              <select
+                aria-label="Post report reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value as ReportReason)}
+                className="rounded-full border border-line bg-paper px-3 py-2"
+              >
+                <option value="spam">Spam</option>
+                <option value="harassment">Harassment</option>
+                <option value="hate_speech">Hate speech</option>
+                <option value="misinformation">Misinformation</option>
+                <option value="inappropriate_content">Inappropriate content</option>
+                <option value="other">Other</option>
+              </select>
+              <Textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                maxLength={500}
+                placeholder="Optional details"
+                className="min-w-52 flex-1"
+              />
+              <Button type="submit" size="sm" variant="secondary" disabled={report.isPending}>
+                Send report
+              </Button>
+            </form>
+          </details>
+        </>
+      ) : null}
+      {engagement.error ? (
+        <button type="button" className="text-brand" onClick={() => void engagement.refetch()}>
+          Engagement unavailable. Retry
+        </button>
+      ) : null}
+    </div>
   )
 }
 

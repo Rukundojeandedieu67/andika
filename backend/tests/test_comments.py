@@ -398,3 +398,101 @@ def test_reports_are_unique_and_private(client: TestClient) -> None:
     assert author_reports.status_code == 200
     assert author_reports.json()["total"] == 1
 
+
+def test_post_likes_and_post_reports(client: TestClient) -> None:
+    author = _author(client, "Ada", "ada.engagement@example.com")
+    reader = _reader(client, "Reader", "reader.engagement@example.com")
+    admin = _admin(client)
+    article = _publish(client, author)
+    post_id = str(article["id"])
+
+    guest_metrics = client.get(f"/api/v1/posts/{post_id}/engagement")
+    assert guest_metrics.status_code == 200
+    assert guest_metrics.json() == {
+        "like_count": 0,
+        "comment_count": 0,
+        "liked_by_me": False,
+    }
+    assert client.post(f"/api/v1/posts/{post_id}/like").status_code == 401
+    liked = client.post(f"/api/v1/posts/{post_id}/like", headers=_auth(reader))
+    assert liked.status_code == 204
+    duplicate_like = client.post(
+        f"/api/v1/posts/{post_id}/like", headers=_auth(reader)
+    )
+    assert duplicate_like.status_code == 409
+    metrics = client.get(
+        f"/api/v1/posts/{post_id}/engagement", headers=_auth(reader)
+    )
+    assert metrics.json() == {
+        "like_count": 1,
+        "comment_count": 0,
+        "liked_by_me": True,
+    }
+    assert client.delete(
+        f"/api/v1/posts/{post_id}/like", headers=_auth(reader)
+    ).status_code == 204
+    assert client.get(f"/api/v1/posts/{post_id}/engagement").json()["like_count"] == 0
+
+    report_response = client.post(
+        f"/api/v1/posts/{post_id}/report",
+        headers=_auth(reader),
+        json={"reason": "misinformation", "description": "Please verify this claim."},
+    )
+    assert report_response.status_code == 201, report_response.text
+    assert "email" not in report_response.text
+    duplicate_report = client.post(
+        f"/api/v1/posts/{post_id}/report",
+        headers=_auth(reader),
+        json={"reason": "spam"},
+    )
+    assert duplicate_report.status_code == 409
+    assert client.get(f"/api/v1/posts/{article['slug']}").status_code == 200
+
+    forbidden = client.get(
+        "/api/v1/moderation/post-reports", headers=_auth(reader)
+    )
+    assert forbidden.status_code == 403
+    reports = client.get(
+        "/api/v1/moderation/post-reports",
+        headers=_auth(admin),
+        params={"status": "open"},
+    )
+    assert reports.status_code == 200
+    assert reports.json()["total"] == 1
+    assert reports.json()["items"][0]["post"]["slug"] == article["slug"]
+    reviewed = client.patch(
+        f"/api/v1/moderation/post-reports/{report_response.json()['id']}",
+        headers=_auth(admin),
+        json={"status": "resolved", "resolution_details": "Reviewed and verified."},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["resolution_details"] == "Reviewed and verified."
+    assert client.get(f"/api/v1/posts/{article['slug']}").status_code == 200
+
+
+def test_post_engagement_does_not_disclose_drafts(client: TestClient) -> None:
+    author = _author(client, "Ada", "ada.draft-engagement@example.com")
+    reader = _reader(client, "Reader", "reader.draft-engagement@example.com")
+    draft = client.post(
+        "/api/v1/posts",
+        headers=_auth(author),
+        json={"title": "A Private Draft Article", "content": "Not yet published."},
+    )
+    post_id = draft.json()["id"]
+
+    assert client.get(f"/api/v1/posts/{post_id}/engagement").status_code == 404
+    assert (
+        client.post(
+            f"/api/v1/posts/{post_id}/like", headers=_auth(reader)
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            f"/api/v1/posts/{post_id}/report",
+            headers=_auth(reader),
+            json={"reason": "spam"},
+        ).status_code
+        == 404
+    )
+

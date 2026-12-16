@@ -155,8 +155,15 @@ describe("author workspace screens", () => {
 
   it("keeps a reader out of the article list", async () => {
     renderDesk("/workspace/articles", { ...author, role: "reader", is_verified: true })
-    expect(await screen.findByRole("heading", { name: "Verified author required" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Author or administrator required" })).toBeInTheDocument()
     expect(listMine).not.toHaveBeenCalled()
+  })
+
+  it("allows an unverified author to open the article list", async () => {
+    vi.mocked(listMine).mockResolvedValue({ items: [], page: 1, page_size: 20, total: 0 })
+    renderDesk("/workspace/articles", { ...author, is_verified: false })
+    expect(await screen.findByRole("heading", { name: "Articles" })).toBeInTheDocument()
+    expect(listMine).toHaveBeenCalled()
   })
 
   it("renders a draft badge from the author list", async () => {

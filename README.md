@@ -8,7 +8,7 @@ The API is a FastAPI application backed by PostgreSQL. Interactive documentation
 
 - Account registration, login, logout, and profile updates
 - Short-lived JWT access tokens and rotating refresh tokens
-- Password reset and email verification
+- Password reset and optional email verification
 - Draft, publish, unpublish, archive, and soft-delete for articles
 - Public article listing and slug lookup, with redirects when a published slug changes
 - Revision history for article content
@@ -19,7 +19,7 @@ The API is a FastAPI application backed by PostgreSQL. Interactive documentation
 - Public search, discovery feeds, related articles, suggestions, and view counts
 - Private in-app notifications and preference-controlled email delivery
 - Analytics for authors, publications, and administrators, including CSV export
-- Role checks for readers, verified authors, and verified administrators
+- Role checks for readers, authors, and administrators
 
 There is no subscription product. The frontend is the React application in `frontend/`.
 
@@ -127,7 +127,7 @@ indexes if the database role cannot enable the extension.
 
 ## Accounts
 
-Registration creates a reader. An author or administrator must be assigned outside public registration, and those roles require a verified email address before they can publish or administer articles.
+Registration creates a reader. An author or administrator must be assigned outside public registration. Email verification is optional and does not restrict account features.
 
 Login returns a short-lived access token and an opaque refresh token. Refresh tokens are stored only as hashes, rotated on every use, and the whole session family is revoked if a used token is presented again. Logout revokes that family, so the access token stops working immediately.
 
@@ -153,7 +153,7 @@ deployment environment.
 
 Public readers can list and open published articles. Drafts, archived articles, and deleted articles are excluded.
 
-Verified authors create drafts and can publish, unpublish, archive, and soft-delete their own work. Verified administrators can do that for every article and can list drafts and archives. The author is taken from the access token, not from the request body.
+Authors create drafts and can publish, unpublish, archive, and soft-delete their own work. Administrators can do that for every article and can list drafts and archives. The author is taken from the access token, not from the request body.
 
 Publishing requires article content and records `published_at`. Changing the slug of a published article keeps the old slug as a permanent redirect. Edits to the title, excerpt, or content are stored as numbered revisions visible to the owner and to administrators.
 
@@ -180,7 +180,7 @@ A category filter includes that category and its visible child categories. Draft
 
 ## Categories and tags
 
-Categories are global. A verified administrator creates, renames, nests, activates, deactivates, and deletes them. Authors choose an existing category for their own articles. Readers and authors cannot change the category catalog.
+Categories are global. An administrator creates, renames, nests, activates, deactivates, and deletes them. Authors choose an existing category for their own articles. Readers and authors cannot change the category catalog.
 
 A category name is stored with its capitalization, and uniqueness uses the name with surrounding and repeated spaces collapsed and with case ignored. `Technology` and `TECHNOLOGY` are the same category. Slugs are unique. A category may have a parent, but it cannot be its own parent, cannot sit under one of its children, and cannot be nested more than three levels.
 
@@ -188,7 +188,7 @@ An inactive category, and every category under an inactive parent, is omitted fr
 
 Deleting a category that still has children is rejected. Deleting a leaf category clears that category on existing articles and does not delete the articles.
 
-Tags are reusable. A verified author can create one. The same name rules apply. Public tag lists and tag pages include only tags used by at least one published article. Administrators can list every tag, rename a tag, or delete it. Deleting a tag removes it from articles and leaves the articles in place.
+Tags are reusable. An author can create one. The same name rules apply. Public tag lists and tag pages include only tags used by at least one published article. Administrators can list every tag, rename a tag, or delete it. Deleting a tag removes it from articles and leaves the articles in place.
 
 ```http
 POST /api/v1/categories
@@ -224,7 +224,7 @@ Tag routes:
 
 ## Media
 
-Verified authors and administrators can upload JPEG, PNG, and WebP images. Readers cannot upload. The default limit is 10 MB (`MEDIA_MAX_UPLOAD_BYTES`). The file is decoded with Pillow, EXIF orientation is applied, and the stored image does not keep the original EXIF data. Each upload produces four renditions: original, large (1600px), medium (800px), and thumbnail (320px). Those sizes are maximum edges. Aspect ratio is preserved, and small images are not enlarged.
+Authors and administrators can upload JPEG, PNG, and WebP images. Readers cannot upload. The default limit is 10 MB (`MEDIA_MAX_UPLOAD_BYTES`). The file is decoded with Pillow, EXIF orientation is applied, and the stored image does not keep the original EXIF data. Each upload produces four renditions: original, large (1600px), medium (800px), and thumbnail (320px). Those sizes are maximum edges. Aspect ratio is preserved, and small images are not enlarged.
 
 Uploads are stored under `backend/var/media` in development. The original filename is never used as a filesystem path. Set `STORAGE_PROVIDER=s3` to use an S3-compatible bucket. Credentials belong in the environment, not in source. Private delivery uses signed URLs. Public delivery uses `S3_PUBLIC_BASE_URL` or the bucket URL. Local development does not need S3 settings.
 
@@ -312,7 +312,7 @@ Article slugs stay unique across the whole platform. A publication article keeps
 
 Publication articles keep the existing draft, published, and archived states. Review uses a separate `editorial_status`: draft, submitted, in review, changes requested, approved, and published. By default a publication requires review. Contributors and authors submit their own drafts. Editors and the owner move a submission into review, request changes, or approve it. Only an editor or the owner can publish while review is required. If the owner turns review off, an author can publish their own draft directly. Contributors cannot publish. Every transition is stored in an editorial history that the API does not edit or delete.
 
-Invitations are single-use, expire, and are stored only as SHA-256 hashes. The email link carries the token in the URL fragment (`#token=`). Accepting requires a verified account whose email matches the invitation. An invitation cannot grant ownership or a platform administrator role. Creating and accepting invitations is rate limited per account while `AUTH_RATE_LIMIT_ENABLED` is true. If SMTP is not configured, the API says delivery is not configured. In development the unsent message is written under `backend/var/mail/`.
+Invitations are single-use, expire, and are stored only as SHA-256 hashes. The email link carries the token in the URL fragment (`#token=`). Accepting requires an account whose email matches the invitation; email verification is optional. An invitation cannot grant ownership or a platform administrator role. Creating and accepting invitations is rate limited per account while `AUTH_RATE_LIMIT_ENABLED` is true. If SMTP is not configured, the API says delivery is not configured. In development the unsent message is written under `backend/var/mail/`.
 
 ```http
 POST /api/v1/publications
@@ -450,7 +450,7 @@ GET /api/v1/analytics/admin/content
 GET /api/v1/analytics/admin/export
 ```
 
-An author report includes independent articles and publication articles that the signed-in user wrote. It does not accept another author's id. A verified publication writer can use it without a platform author role. Unverified accounts cannot.
+An author report includes independent articles and publication articles that the signed-in user wrote. It does not accept another author's id. A publication writer with an active membership can use it without a platform author role. Email verification is not required.
 
 Publication owners and editors see that publication's published articles, not the members' independent articles. Authors and contributors see only the articles they wrote there. Publications do not have a separate analytics permission, so contributors are not given the full report. Suspended and removed members are denied. Non-members, including a platform administrator who is not a member, receive the same not-found response as for a missing publication. A private publication stays available to its owner and editors and is hidden from everyone else.
 

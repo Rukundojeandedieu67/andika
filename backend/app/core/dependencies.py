@@ -87,22 +87,12 @@ def get_current_active_user(user: Annotated[User, Depends(get_current_user)]) ->
 def get_current_verified_user(
     user: Annotated[User, Depends(get_current_active_user)],
 ) -> User:
-    """Require a verified email address."""
+    """Return an active user; email verification is optional."""
 
-    if not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Email verification is required.",
-        )
     return user
 
 
 def _require_role(user: User, allowed: set[UserRole]) -> User:
-    if not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Email verification is required.",
-        )
     if user.role not in allowed:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -112,13 +102,13 @@ def _require_role(user: User, allowed: set[UserRole]) -> User:
 
 
 def get_current_author(user: Annotated[User, Depends(get_current_active_user)]) -> User:
-    """Allow verified authors and administrators."""
+    """Allow authors and administrators."""
 
     return _require_role(user, {UserRole.AUTHOR, UserRole.ADMIN})
 
 
 def get_current_admin(user: Annotated[User, Depends(get_current_active_user)]) -> User:
-    """Allow verified administrators."""
+    """Allow administrators."""
 
     return _require_role(user, {UserRole.ADMIN})
 

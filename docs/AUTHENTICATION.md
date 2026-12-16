@@ -2,7 +2,7 @@
 
 ## Account lifecycle
 
-Registration requires a valid email, username, and password. It creates a reader account and sends a verification message when SMTP is configured. Public registration cannot create author or administrator accounts.
+Registration requires a valid email, username, and password. It creates a reader account and sends an optional verification message when SMTP is configured. Email verification is not required to use account features. Public registration cannot create author or administrator accounts.
 
 Passwords:
 
@@ -44,10 +44,10 @@ Reset and verification tokens are placed in the URL fragment (`#token=...`). The
 | Role | Capabilities |
 |---|---|
 | Reader | comment and consume public content; view account; participate in chats/publications if membership permits |
-| Author | verified users can draft articles, upload media, create tags, and manage owned content |
-| Administrator | verified users can administer articles, taxonomy, media, comments/reports, analytics, notifications, and platform content |
+| Author | authors can draft articles, upload media, create tags, and manage owned content |
+| Administrator | administrators can administer articles, taxonomy, media, comments/reports, analytics, notifications, and platform content |
 
-Elevating a role requires a verified account in code, and public registration cannot select a role.
+Public registration cannot select or elevate a role. Email verification is optional and does not gate role capabilities.
 
 ## Protected route rules
 
@@ -55,8 +55,8 @@ FastAPI dependencies distinguish:
 
 - `CurrentUser`: valid access token and live auth session;
 - `ActiveUser`: active account;
-- `VerifiedUser`: active and verified;
-- `AuthorUser`: verified author or administrator;
-- `AdminUser`: verified administrator.
+- `VerifiedUser`: active account; the legacy dependency name does not require email verification;
+- `AuthorUser`: author or administrator;
+- `AdminUser`: administrator.
 
 Publication roles and article ownership are additionally checked in publication/editorial services.

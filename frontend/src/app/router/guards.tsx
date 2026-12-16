@@ -22,7 +22,7 @@ export function RequireAdmin() {
   const { user, status } = useAuth()
   if (status === "loading") return null
   if (!user) return <Navigate to="/login" replace />
-  if (user.role !== "administrator" || !user.is_verified) {
+  if (user.role !== "administrator") {
     return <Navigate to="/" replace />
   }
   return <Outlet />

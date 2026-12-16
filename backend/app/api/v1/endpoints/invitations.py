@@ -35,7 +35,7 @@ def accept_invitation(
     session: DatabaseSession,
     settings: SettingsDep,
 ) -> MemberRead:
-    """Accept an invitation when the token, email, and verified account all match."""
+    """Accept an invitation when the token and account email match."""
 
     limit_invitation_accepts(settings, str(actor.id))
     try:
