@@ -1,4 +1,4 @@
-"""SQL aggregations over articles, counted views, and approved comments.
+"""SQL aggregations over articles, counted views, and public comments.
 
 Timestamps are stored in UTC. Day, week, and month buckets are also UTC.
 Weeks start on Monday. A bucket label can fall before ``date_from`` when the
@@ -76,7 +76,7 @@ _RETURNING_LIMIT = (
     "Returning readership is not reported. Visitor hashes are not exposed, "
     "and bot filtering beyond the existing view rules is incomplete."
 )
-_COMMENT_LIMIT = "Only approved comments that have not been deleted are counted."
+_COMMENT_LIMIT = "Only public comments that have not been deleted are counted."
 _ARTICLE_LIMIT = (
     "Draft, archived, and deleted articles are excluded. "
     "An article that is no longer published leaves these figures."

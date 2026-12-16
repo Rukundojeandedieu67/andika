@@ -133,17 +133,18 @@ def test_verified_users_comment_and_guests_cannot(client: TestClient) -> None:
     assert "reporter" not in listed.json()["items"][0]
 
 
-def test_unverified_comments_stay_pending(client: TestClient) -> None:
+def test_unverified_comments_are_published_without_approval(client: TestClient) -> None:
     author = _author(client, "Ada", "ada.pending@example.com")
     reader = _reader(client, "New", "new.pending@example.com", verified=False)
     article = _publish(client, author)
-    created = _comment(client, reader, article["id"], "Please review this.")
-    assert created["status"] == "pending"
+    created = _comment(client, reader, article["id"], "Please publish this.")
+    assert created["status"] == "approved"
     public = client.get(f"/api/v1/posts/{article['id']}/comments")
-    assert public.json()["total"] == 0
+    assert public.json()["total"] == 1
+    assert public.json()["items"][0]["body"] == "Please publish this."
     mine = client.get("/api/v1/comments/mine", headers=_auth(reader))
     assert mine.json()["total"] == 1
-    assert mine.json()["items"][0]["status"] == "pending"
+    assert mine.json()["items"][0]["status"] == "approved"
 
 
 def test_threads_stop_at_one_reply(client: TestClient) -> None:
@@ -269,13 +270,8 @@ def test_visibility_follows_article_state(client: TestClient) -> None:
     pending_reader = _reader(
         client, "Pending", "pending.visible@example.com", verified=False
     )
-    pending = _comment(client, pending_reader, second["id"], "Waiting for review")
-    approved = client.patch(
-        f"/api/v1/moderation/comments/{pending['id']}/status",
-        headers=_auth(admin),
-        json={"status": "approved", "reason": "Fine"},
-    )
-    assert approved.status_code == 200
+    pending = _comment(client, pending_reader, second["id"], "Published immediately")
+    assert pending["status"] == "approved"
     visible = _comment(client, reader, second["id"], "This one is public")
     client.patch(
         f"/api/v1/moderation/comments/{visible['id']}/status",
@@ -284,7 +280,7 @@ def test_visibility_follows_article_state(client: TestClient) -> None:
     )
     public = client.get(f"/api/v1/posts/{second['id']}/comments")
     bodies = [item["body"] for item in public.json()["items"]]
-    assert "Waiting for review" in bodies
+    assert "Published immediately" in bodies
     assert "This one is public" not in bodies
 
 
@@ -296,36 +292,37 @@ def test_author_and_admin_moderation_are_scoped(client: TestClient) -> None:
     article = _publish(client, author)
     other_article = _publish(client, other, title="Bea Published Article")
     pending_reader = _reader(client, "Wait", "wait.mod@example.com", verified=False)
-    pending = _comment(client, pending_reader, article["id"], "Needs a decision")
+    comment = _comment(client, pending_reader, article["id"], "Available to hide")
+    assert comment["status"] == "approved"
 
     reader_try = client.patch(
-        f"/api/v1/posts/{article['id']}/moderation/comments/{pending['id']}/status",
+        f"/api/v1/posts/{article['id']}/moderation/comments/{comment['id']}/status",
         headers=_auth(reader),
-        json={"status": "approved"},
+        json={"status": "hidden"},
     )
     assert reader_try.status_code == 403
     foreign = client.patch(
-        f"/api/v1/posts/{article['id']}/moderation/comments/{pending['id']}/status",
+        f"/api/v1/posts/{article['id']}/moderation/comments/{comment['id']}/status",
         headers=_auth(other),
-        json={"status": "approved"},
+        json={"status": "hidden"},
     )
     assert foreign.status_code == 403
     reject = client.patch(
-        f"/api/v1/posts/{article['id']}/moderation/comments/{pending['id']}/status",
+        f"/api/v1/posts/{article['id']}/moderation/comments/{comment['id']}/status",
         headers=_auth(author),
         json={"status": "rejected"},
     )
     assert reject.status_code == 403
-    approved = client.patch(
-        f"/api/v1/posts/{article['id']}/moderation/comments/{pending['id']}/status",
+    hidden = client.patch(
+        f"/api/v1/posts/{article['id']}/moderation/comments/{comment['id']}/status",
         headers=_auth(author),
-        json={"status": "approved", "reason": "Welcome"},
+        json={"status": "hidden", "reason": "Needs review"},
     )
-    assert approved.status_code == 200
-    assert approved.json()["status"] == "approved"
+    assert hidden.status_code == 200
+    assert hidden.json()["status"] == "hidden"
 
     queue = client.get(
-        f"/api/v1/posts/{article['id']}/moderation/comments?status=approved",
+        f"/api/v1/posts/{article['id']}/moderation/comments?status=hidden",
         headers=_auth(author),
     )
     assert queue.json()["total"] == 1
@@ -335,17 +332,17 @@ def test_author_and_admin_moderation_are_scoped(client: TestClient) -> None:
     )
     assert other_queue.status_code == 403
     admin_queue = client.get(
-        "/api/v1/moderation/comments?status=approved", headers=_auth(admin)
+        "/api/v1/moderation/comments?status=hidden", headers=_auth(admin)
     )
     assert admin_queue.status_code == 200
-    assert admin_queue.json()["total"] >= 1
+    assert admin_queue.json()["total"] == 1
 
     logs = client.get("/api/v1/moderation/logs", headers=_auth(admin))
     assert logs.status_code == 200
     entry = logs.json()["items"][0]
-    assert entry["previous_status"] == "pending"
-    assert entry["new_status"] == "approved"
-    assert entry["action"] == "approve"
+    assert entry["previous_status"] == "approved"
+    assert entry["new_status"] == "hidden"
+    assert entry["action"] == "hide"
     assert client.get("/api/v1/moderation/logs", headers=_auth(reader)).status_code == 403
     assert client.patch("/api/v1/moderation/logs", headers=_auth(reader)).status_code == 405
 

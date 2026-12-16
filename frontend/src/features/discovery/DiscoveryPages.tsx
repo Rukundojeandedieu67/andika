@@ -95,9 +95,9 @@ export function DiscoverPage() {
   })
   const notes: Record<ArticleFeed, string> = {
     latest: "Newest published articles.",
-    trending: "Last 7 days, scored as (views + 3 × approved comments) / (1 + age in days / 7).",
+    trending: "Last 7 days, scored as (views + 3 × public comments) / (1 + age in days / 7).",
     popular: "All-time recorded views.",
-    discussed: "All-time approved comments that were not deleted.",
+    discussed: "All-time public comments that were not deleted.",
     featured: "Articles marked featured, newest first.",
   }
   return (

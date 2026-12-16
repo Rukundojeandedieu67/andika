@@ -114,11 +114,11 @@ Uploads are limited to 20 per account per hour when `AUTH_RATE_LIMIT_ENABLED` is
 
 ## Comments
 
-Signed-in users can comment on a published article when comments are open. Verified accounts are approved immediately. Unverified accounts stay pending until the article author or an administrator approves them. Hidden and rejected comments stay in the database and are omitted from public threads.
+Signed-in users can comment on a published article when comments are open. New comments are published immediately, regardless of email verification. Hidden and rejected comments stay in the database and are omitted from public threads. Existing pending comments from before this behavior remain private until an author or administrator publishes them.
 
 Threads have two levels: a root comment and replies to that root. A reply cannot contain another reply. HTML is stripped before the body is stored. The default limit is 2,000 characters (`COMMENT_MAX_LENGTH`). Duplicate text from the same person on the same thread is rejected. Comment creation is limited to `COMMENT_RATE_LIMIT_PER_HOUR` (30) and reports to `REPORT_RATE_LIMIT_PER_HOUR` (10) while rate limiting is enabled.
 
-Soft-deleting a comment hides its text. Public replies remain under the placeholder "This comment was removed." The article author can approve, hide, and restore comments on that article only. Administrators can also reject comments. Each decision is appended to `moderation_logs`. Reports do not delete comments, and a person can report a comment only once.
+Soft-deleting a comment hides its text. Public replies remain under the placeholder "This comment was removed." Authors can hide and restore comments on their articles. Administrators can also reject comments, and can publish any legacy pending comments. Each moderation decision is appended to `moderation_logs`. Reports do not delete comments, and a person can report a comment only once.
 
 ## Publications
 
@@ -156,10 +156,10 @@ POST /api/v1/posts/{slug}/view
 Trending score, over a 7-day window:
 
 ```text
-(views + 3 × approved comments) / (1 + age_in_days / 7)
+(views + 3 × public comments) / (1 + age_in_days / 7)
 ```
 
-Popular uses all-time views. Discussed uses all-time approved comments. Featured uses `is_featured`. None of these feeds is a machine-learning ranking.
+Popular uses all-time views. Discussed uses all-time public comments. Featured uses `is_featured`. None of these feeds is a machine-learning ranking.
 
 Views are rows in `article_views`: article id, time, optional source, and a SHA-256 visitor hash. The hash input is the server secret plus either `user:{account id}` or the `X-Visitor-Id` header. IP addresses are not stored. The same hash and article are ignored for `VIEW_DEDUP_HOURS` (default 6). Authors viewing their own article, missing visitor identity, `health-check` and `kube-probe` user agents, and unpublished articles are not counted.
 
@@ -190,11 +190,11 @@ In-app and email switches are separate for comments, publications, editorial upd
 
 ## Analytics
 
-Reports aggregate `posts`, `article_views`, `comments`, `users`, `publications`, and `publication_memberships` in SQL. They do not read search events or notification deliveries, and they do not cache totals. Draft, archived, and deleted articles are excluded. Only approved comments that are still present are counted.
+Reports aggregate `posts`, `article_views`, `comments`, `users`, `publications`, and `publication_memberships` in SQL. They do not read search events or notification deliveries, and they do not cache totals. Draft, archived, and deleted articles are excluded. Only public comments that are still present are counted.
 
 Dates are UTC. Weeks start on Monday and months on the first day. The default window is the last 30 days. A midnight `date_to` includes that UTC day. The maximum window is 366 days. `compare=true` starts one window-length before `date_from` and ends one microsecond before it. Empty days, weeks, and months are zero-filled.
 
-`engagement_rate` is approved comments divided by views, multiplied by 100, or 0 when views are 0. Views are stored read events, not unique readers. The view endpoint already drops owner self-views, duplicates inside `VIEW_DEDUP_HOURS`, health-check clients, and articles that are not publicly listed.
+`engagement_rate` is public comments divided by views, multiplied by 100, or 0 when views are 0. Views are stored read events, not unique readers. The view endpoint already drops owner self-views, duplicates inside `VIEW_DEDUP_HOURS`, health-check clients, and articles that are not publicly listed.
 
 Author routes require a verified account and always use the caller's articles. Publication owners and editors see the publication's published articles. Authors and contributors see only their own articles in that publication. Suspended and removed members are rejected. A platform administrator does not gain publication analytics by role. Admin routes require a platform administrator. An active user is an active account that signed in during the window.
 

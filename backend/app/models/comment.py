@@ -16,7 +16,7 @@ from app.models.user import User
 
 
 class CommentStatus(str, enum.Enum):
-    """Moderation state. Only approved comments are public."""
+    """Moderation state. New comments are approved and public immediately."""
 
     PENDING = "pending"
     APPROVED = "approved"

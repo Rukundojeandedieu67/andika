@@ -47,7 +47,7 @@ def _raise_service_error(exc: ServiceError) -> None:
 @router.get(
     "/posts/{post_id}/comments",
     response_model=CommentPage,
-    summary="List approved comments",
+    summary="List public comments",
     responses=_ERRORS,
 )
 def list_comments(
@@ -56,7 +56,7 @@ def list_comments(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> CommentPage:
-    """Return approved threads for a published article. Replies are nested one level."""
+    """Return public threads for a published article. Replies are nested one level."""
 
     try:
         items, total = comment_service.list_public(
@@ -81,7 +81,7 @@ def create_comment(
     session: DatabaseSession,
     settings: SettingsDep,
 ) -> CommentOwned:
-    """Add a root comment. Verified accounts are approved. Others stay pending."""
+    """Add a root comment, published immediately when comments are open."""
 
     limit_comments(settings, str(actor.id))
     try:

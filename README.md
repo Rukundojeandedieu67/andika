@@ -216,17 +216,17 @@ Media routes:
 
 Signed-in readers, authors, and administrators can comment on a published article when `allow_comments` is true. Drafts, archived articles, and deleted articles do not accept comments, and their discussions are not public.
 
-A comment is either a root comment or a reply to a root comment. Replies cannot contain further replies, and a reply must belong to the same article as its parent. Only an approved comment can be replied to.
+A comment is either a root comment or a reply to a root comment. Replies cannot contain further replies, and a reply must belong to the same article as its parent. Only a public comment can be replied to.
 
-Verified accounts are approved immediately. Unverified accounts stay `pending` until the article's author or an administrator approves them. `hidden` and `rejected` comments are kept, but they are not public. A rejected comment is never published on its own.
+New comments are public immediately, regardless of email verification. Existing `pending` comments from before this behavior remain private until the article's author or an administrator publishes them. `hidden` and `rejected` comments are kept, but they are not public. A rejected comment is never published on its own.
 
 Comment text is stored as plain text. HTML tags are removed, whitespace is collapsed, and an empty result is rejected. The default maximum length is 2,000 characters. New comments are limited to 30 per account per hour, and reports to 10 per hour, while `AUTH_RATE_LIMIT_ENABLED` is true. Posting the same body again on the same thread is rejected.
 
-Deleting a comment hides its text and keeps the author. If that comment has public replies, the thread shows "This comment was removed." and the replies stay. The public list returns approved threads only and does not include moderation status.
+Deleting a comment hides its text and keeps the author. If that comment has public replies, the thread shows "This comment was removed." and the replies stay. The public list returns public threads only and does not include moderation status.
 
-The article's author can approve a pending comment, hide one, or restore a hidden one. An author cannot reject comments and cannot moderate another author's article. Administrators can approve, hide, reject, and restore comments across the platform. Every status change is written to an audit log that ordinary users cannot edit.
+The article's author can publish a legacy pending comment, hide a comment, or restore a hidden one. An author cannot reject comments and cannot moderate another author's article. Administrators can publish, hide, reject, and restore comments across the platform. Every status change is written to an audit log that ordinary users cannot edit.
 
-Anyone signed in can report an approved comment. Reasons are spam, harassment, hate speech, misinformation, inappropriate content, and other. The same person cannot report the same comment twice. A report does not delete the comment. Reporter email addresses are not returned.
+Anyone signed in can report a public comment. Reasons are spam, harassment, hate speech, misinformation, inappropriate content, and other. The same person cannot report the same comment twice. A report does not delete the comment. Reporter email addresses are not returned.
 
 ```http
 POST /api/v1/posts/<post uuid>/comments
@@ -342,10 +342,10 @@ Discovery feeds are `GET /api/v1/discovery/articles?feed=latest|trending|popular
 Trending is not a recommendation model. For the last 7 days:
 
 ```text
-score = (views + 3 × approved comments) / (1 + age_in_days / 7)
+score = (views + 3 × public comments) / (1 + age_in_days / 7)
 ```
 
-Ties break on newer `published_at`, then article id. The weights live in code. Popular is the all-time view count. Discussed is the all-time count of approved comments that were not deleted. Featured is `is_featured` articles, newest first.
+Ties break on newer `published_at`, then article id. The weights live in code. Popular is the all-time view count. Discussed is the all-time count of public comments that were not deleted. New comments publish immediately; hidden or rejected comments are excluded. Featured is `is_featured` articles, newest first.
 
 A view is `POST /api/v1/posts/{slug}/view`. Send `X-Visitor-Id` (8 to 80 letters, numbers, underscores, or hyphens) or call it while signed in. The stored value is a SHA-256 hash of the server secret and that identity. Raw addresses and account ids are not stored. The same visitor and article count once per `VIEW_DEDUP_HOURS` (6). The article author, a missing identity, and user agents containing `health-check` or `kube-probe` are not counted. An unpublished or private article returns 404. Optional `source` is 1 to 40 characters from `a-z`, `0-9`, `_`, and `-`.
 
@@ -387,7 +387,7 @@ The admin route returns delivery counts and failed job ids. It does not return a
 
 ## Analytics
 
-Analytics read the records ANDIKA already stores. Article views come from `article_views`. Comments come from approved, non-deleted comments. Published articles are posts with status `published`, a publication time, and no deletion time. Search rows and notifications are not views. There is no second view counter and no cached summary table. A response describes the database at the time of the request.
+Analytics read the records ANDIKA already stores. Article views come from `article_views`. Public comments are counted; hidden, rejected, and deleted comments are excluded. Published articles are posts with status `published`, a publication time, and no deletion time. Search rows and notifications are not views. There is no second view counter and no cached summary table. A response describes the database at the time of the request.
 
 Every timestamp is stored in UTC, and every day, week, and month is grouped in UTC. A week starts on Monday. A month starts on the first day. If a window begins on a Wednesday, the week bucket is still labeled with that Monday, but it counts only events inside the window. Missing buckets are returned as zeros.
 
@@ -412,9 +412,9 @@ An author report includes independent articles and publication articles that the
 
 Publication owners and editors see that publication's published articles, not the members' independent articles. Authors and contributors see only the articles they wrote there. Publications do not have a separate analytics permission, so contributors are not given the full report. Suspended and removed members are denied. Non-members, including a platform administrator who is not a member, receive the same not-found response as for a missing publication. A private publication stays available to its owner and editors and is hidden from everyone else.
 
-The administrator report counts registered users, publications, published articles, views, and approved comments. An active user is an active account whose last sign-in falls in the selected window. That is not a reader count. Content is split into independent articles, articles in active public publications, and a count for everything else. The ranked list contains at most 10 publicly listed articles that were viewed in the window. Private titles are not included.
+The administrator report counts registered users, publications, published articles, views, and public comments. An active user is an active account whose last sign-in falls in the selected window. That is not a reader count. Content is split into independent articles, articles in active public publications, and a count for everything else. The ranked list contains at most 10 publicly listed articles that were viewed in the window. Private titles are not included.
 
-`engagement_rate = (approved_comments / views) * 100`. Zero views produce `0`, not an error. `average_views_per_article` divides all-time views by the number of currently published articles, and is `0` when that number is `0`. Article lists and exports count views and comments inside the selected window. Overview totals are all-time. Views are events. They are not unique readers. Owner self-views, repeats inside the deduplication window, health-check clients, and articles that are not publicly listed are never stored, so those reads stay at zero. Returning readership is omitted because the visitor hash must not be exposed and bot filtering is incomplete. Unpublishing an article removes it from later reports.
+`engagement_rate = (public_comments / views) * 100`. Zero views produce `0`, not an error. `average_views_per_article` divides all-time views by the number of currently published articles, and is `0` when that number is `0`. Article lists and exports count views and comments inside the selected window. Overview totals are all-time. Views are events. They are not unique readers. Owner self-views, repeats inside the deduplication window, health-check clients, and articles that are not publicly listed are never stored, so those reads stay at zero. Returning readership is omitted because the visitor hash must not be exposed and bot filtering is incomplete. Unpublishing an article removes it from later reports.
 
 CSV exports use the same permission rules. The file is `text/csv` with `Content-Disposition` and `Cache-Control: no-store`. Author and publication exports contain at most 5,000 articles; `X-Andika-Export-Truncated` says whether the file stopped early. Cells that start with `=`, `+`, `-`, `@`, a tab, or a carriage return are prefixed with a quote. Exports omit email addresses, visitor hashes, invitation tokens, and notification bodies. The admin file is the content summary plus the public ranking, not a user directory.
 

@@ -1,8 +1,7 @@
 """Comment creation, threading, and ownership.
 
-Verified accounts are approved immediately. Unverified accounts stay pending
-until an article author or an administrator approves them. Rejected comments
-are never shown publicly.
+New comments are published immediately. Hidden and rejected comments are omitted
+from public threads.
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ def create_comment(
         author_id=author.id,
         parent_id=parent.id if parent is not None else None,
         body=body,
-        status=CommentStatus.APPROVED if author.is_verified else CommentStatus.PENDING,
+        status=CommentStatus.APPROVED,
         author=author,
     )
     stored = comments.add(comment)
@@ -100,7 +99,7 @@ def delete_comment(session: Session, comment_id: uuid.UUID, actor: User) -> None
 def list_public(
     session: Session, post_id: uuid.UUID, *, page: int, page_size: int
 ) -> tuple[list[CommentRead], int]:
-    """Return approved threads for a published article."""
+    """Return public threads for a published article."""
 
     _published_post(session, post_id)
     comments = CommentRepository(session)

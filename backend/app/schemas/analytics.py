@@ -9,7 +9,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 ENGAGEMENT_FORMULA = (
-    "engagement_rate = (approved_comments / views) * 100, or 0 when views are 0. "
+    "engagement_rate = (public comments / views) * 100, or 0 when views are 0. "
+    "Public comments exclude hidden, rejected, and deleted comments. "
     "Views are recorded read events, not unique readers."
 )
 
@@ -124,7 +125,7 @@ class AuthorContribution(BaseModel):
     full_name: str | None
     published_articles: int
     views: int = Field(description="Views during the selected window.")
-    approved_comments: int = Field(description="Approved comments during the selected window.")
+    approved_comments: int = Field(description="Public comments during the selected window.")
     first_published_at: datetime | None
     last_published_at: datetime | None
 

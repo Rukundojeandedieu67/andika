@@ -213,10 +213,10 @@ def test_author_overview_counts_own_published_work(client: TestClient) -> None:
     removed = client.delete(f"/api/v1/posts/{deleted['id']}", headers=_auth(author))
     assert removed.status_code == 204, removed.text
 
-    approved = _comment(client, reader, independent["id"], "A careful public note.")
-    assert approved["status"] == "approved"
-    pending = _comment(client, unverified, independent["id"], "Waiting for review.")
-    assert pending["status"] == "pending"
+    public_comment = _comment(client, reader, independent["id"], "A careful public note.")
+    assert public_comment["status"] == "approved"
+    unverified_comment = _comment(client, unverified, independent["id"], "Visible without verification.")
+    assert unverified_comment["status"] == "approved"
     _comment(client, reader, journal["id"], "A second public note.")
 
     guest = client.get("/api/v1/analytics/author/overview")
@@ -230,9 +230,9 @@ def test_author_overview_counts_own_published_work(client: TestClient) -> None:
     assert body["published_articles"] == 2
     assert body["publication_articles"] == 1
     assert body["total_views"] == 3
-    assert body["total_approved_comments"] == 2
+    assert body["total_approved_comments"] == 3
     assert body["period_views"] == 3
-    assert body["period_approved_comments"] == 2
+    assert body["period_approved_comments"] == 3
     assert body["average_views_per_article"] == 1.5
     assert body["comparison"] is None
     assert "not unique readers" in " ".join(body["limitations"])
@@ -247,8 +247,8 @@ def test_author_overview_counts_own_published_work(client: TestClient) -> None:
     assert page["total"] == 2
     assert [item["title"] for item in page["items"]] == ["Independent Essay", "Journal Essay"]
     assert page["items"][0]["views"] == 2
-    assert page["items"][0]["approved_comments"] == 1
-    assert page["items"][0]["engagement_rate"] == 50.0
+    assert page["items"][0]["approved_comments"] == 2
+    assert page["items"][0]["engagement_rate"] == 100.0
     assert page["items"][0]["publication"] is None
     assert page["items"][1]["views"] == 1
     assert page["items"][1]["engagement_rate"] == 100.0
@@ -292,12 +292,12 @@ def test_author_overview_counts_own_published_work(client: TestClient) -> None:
     assert empty.json()["period_approved_comments"] == 0
 
     deleted_comment = client.delete(
-        f"/api/v1/comments/{approved['id']}",
-        headers=_auth(reader),
+        f"/api/v1/comments/{unverified_comment['id']}",
+        headers=_auth(unverified),
     )
     assert deleted_comment.status_code == 204, deleted_comment.text
     after_delete = client.get("/api/v1/analytics/author/overview", headers=_auth(author))
-    assert after_delete.json()["total_approved_comments"] == 1
+    assert after_delete.json()["total_approved_comments"] == 2
 
 
 def test_author_timeseries_comparisons_and_date_rules(client: TestClient) -> None:

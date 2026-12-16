@@ -21,7 +21,7 @@ import type { AnalyticsPeriod, AnalyticsSort } from "@/types/api"
 
 const notes = [
   "Views are stored read events, not unique readers.",
-  "Approved comments are not the same as all comments.",
+  "Comment totals include public comments and exclude hidden or rejected comments.",
   "Overview totals are all-time. Period metrics use the selected window.",
   "Active users, where shown, are accounts that signed in during the window, not readers.",
 ]
@@ -45,7 +45,7 @@ export function AnalyticsFilters({
       <Select aria-label="Sort articles" value={query.sort ?? "published_at"} onChange={(event) => onChange({ ...query, sort: event.target.value as AnalyticsSort, page: 1 })}>
         <option value="published_at">Newest published</option>
         <option value="views">Most views</option>
-        <option value="comments">Most approved comments</option>
+        <option value="comments">Most public comments</option>
       </Select>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={Boolean(query.compare)} onChange={(event) => onChange({ ...query, compare: event.target.checked, page: 1 })} />
@@ -83,11 +83,11 @@ export function AuthorAnalyticsPage() {
         <>
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             <Headline label="Recorded views" value={formatNumber(overview.data.period_views)} hint="Read events in this window, not unique readers." />
-            <Headline label="Approved comments" value={formatNumber(overview.data.period_approved_comments)} hint="Comments approved in this window." />
+            <Headline label="Public comments" value={formatNumber(overview.data.period_approved_comments)} hint="Visible comments in this window." />
             <Headline
               label="Engagement"
               value={formatRate(overview.data.period_views > 0 ? (overview.data.period_approved_comments / overview.data.period_views) * 100 : 0)}
-              hint="Approved comments divided by recorded views."
+              hint="Public comments divided by recorded views."
             />
           </div>
           <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -99,7 +99,7 @@ export function AuthorAnalyticsPage() {
       ) : null}
       {overview.data?.comparison ? (
         <p className="mt-3 text-sm text-ink-soft">
-          Previous window views: {formatNumber(overview.data.comparison.views)}. Approved comments: {formatNumber(overview.data.comparison.approved_comments)}.
+          Previous window views: {formatNumber(overview.data.comparison.views)}. Public comments: {formatNumber(overview.data.comparison.approved_comments)}.
         </p>
       ) : null}
       {series.error ? <ErrorState error={series.error} /> : null}
@@ -108,7 +108,7 @@ export function AuthorAnalyticsPage() {
         <ViewChart points={series.data.points} max={max} />
       ) : null}
       <table className="mt-6 w-full text-left text-sm">
-        <thead><tr><th>Article</th><th>Views</th><th>Approved comments</th><th>Engagement</th></tr></thead>
+        <thead><tr><th>Article</th><th>Views</th><th>Public comments</th><th>Engagement</th></tr></thead>
         <tbody>
           {articles.data?.items.map((item) => (
             <tr key={item.id} className="border-t border-line">

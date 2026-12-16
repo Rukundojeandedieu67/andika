@@ -94,9 +94,9 @@ function Comments({ postId, allow, authorId }: { postId: string; allow: boolean;
   const [body, setBody] = useState("")
   const create = useMutation({
     mutationFn: () => createComment(postId, body),
-    onSuccess: (created) => {
+    onSuccess: () => {
       setBody("")
-      toast.success(created.status === "approved" ? "Comment published." : "Comment submitted for approval.")
+      toast.success("Comment published.")
       void queryClient.invalidateQueries({ queryKey: ["comments", postId] })
     },
     onError: (error) => toast.error(toApiError(error).message),
@@ -104,7 +104,7 @@ function Comments({ postId, allow, authorId }: { postId: string; allow: boolean;
   return (
     <section className="mt-14 border-t border-line pt-8">
       <h2 className="font-display text-3xl">Discussion</h2>
-      <p className="mt-2 text-sm text-ink-soft">Only approved comments are shown. Pending comments stay private until approved.</p>
+      <p className="mt-2 text-sm text-ink-soft">Comments appear as soon as they are posted. Report anything that needs a moderator’s attention.</p>
       {!allow ? <p className="mt-4">Comments are closed on this article.</p> : null}
       {allow && user ? (
         <form
@@ -228,15 +228,24 @@ function AuthorModeration({ postId }: { postId: string }) {
   return (
     <div className="mt-8 rounded-3xl border border-line p-4">
       <h3 className="font-display text-2xl">Moderation</h3>
-      <p className="text-sm text-ink-soft">Authors can approve or hide comments. Rejection is reserved for administrators.</p>
+      <p className="text-sm text-ink-soft">New comments publish immediately. Authors can publish legacy pending comments, hide comments, or restore hidden ones.</p>
       <div className="mt-4 grid gap-3">
         {queue.data?.items.map((comment) => (
           <div key={comment.id} className="rounded-2xl bg-paper p-3">
-            <p className="text-sm">{comment.status} · {displayName(comment.author)}</p>
+            <p className="text-sm">
+              {comment.status === "approved"
+                ? "Published"
+                : comment.status === "pending"
+                  ? "Pending (legacy)"
+                  : comment.status}{" "}
+              · {displayName(comment.author)}
+            </p>
             <p className="whitespace-pre-wrap">{comment.deleted_at ? "This comment was removed." : comment.body}</p>
             <div className="mt-2 flex gap-2">
               {comment.status !== "approved" && comment.status !== "rejected" ? (
-                <Button size="sm" onClick={() => decide.mutate({ id: comment.id, status: "approved" })}>Approve</Button>
+                <Button size="sm" onClick={() => decide.mutate({ id: comment.id, status: "approved" })}>
+                  {comment.status === "hidden" ? "Restore" : "Publish"}
+                </Button>
               ) : null}
               {comment.status !== "hidden" && comment.status !== "rejected" ? (
                 <Button size="sm" variant="secondary" onClick={() => decide.mutate({ id: comment.id, status: "hidden" })}>Hide</Button>

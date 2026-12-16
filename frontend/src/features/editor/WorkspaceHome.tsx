@@ -3,9 +3,9 @@ import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/hooks/useAuth"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { Badge } from "@/components/ui/Badge"
-import { Card } from "@/components/ui/Card"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { ErrorState } from "@/components/ui/ErrorState"
+import { StatCard } from "@/components/ui/StatCard"
 import { countByStatus, statusTone } from "@/features/editor/article-desk"
 import { displayName, formatDateTime, formatNumber } from "@/lib/format"
 import { authorOverview } from "@/services/analytics"
@@ -50,30 +50,56 @@ export function WorkspaceHome() {
         </div>
         {canWrite ? <Link to="/workspace/articles/new" className="rounded-full bg-accent px-4 py-3 text-sm text-white">New Article</Link> : null}
       </div>
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
-        <Card>
-          <p className="text-sm text-ink-soft">Published articles</p>
-          <p className="font-display text-3xl">{analytics.data ? formatNumber(analytics.data.published_articles) : "—"}</p>
-          <p className="mt-1 text-xs text-ink-soft">{analytics.data ? "All-time total from author analytics." : canWrite ? (analytics.isLoading ? "Loading analytics." : "Analytics is unavailable.") : "Available to a verified author."}</p>
-        </Card>
-        <Card>
-          <p className="text-sm text-ink-soft">Drafts</p>
-          <p className="font-display text-3xl">{counts ? formatNumber(counts.draft) : "—"}</p>
-          <p className="mt-1 text-xs text-ink-soft">{counts ? "Counted from your full article list." : canWrite ? "The list API has no status total." : "Available to a verified author."}</p>
-        </Card>
-        <Card>
-          <p className="text-sm text-ink-soft">Archived</p>
-          <p className="font-display text-3xl">{counts ? formatNumber(counts.archived) : "—"}</p>
-          <p className="mt-1 text-xs text-ink-soft">{articles.data && !articles.data.complete ? "More than 500 articles, so this total is not shown." : "Archived articles are not public."}</p>
-        </Card>
-      </div>
-      {analytics.data ? (
-        <p className="mt-3 text-sm text-ink-soft">
-          {formatNumber(analytics.data.total_views)} recorded views and {formatNumber(analytics.data.total_approved_comments)} approved comments. Views are stored read events, not unique readers.
-        </p>
-      ) : null}
-      {analytics.error ? <div className="mt-4"><ErrorState error={analytics.error} /></div> : null}
-      {articles.error ? <div className="mt-4"><ErrorState error={articles.error} onRetry={() => void articles.refetch()} /></div> : null}
+      {canWrite ? (
+        <>
+          <section className="mt-6" aria-label="Publishing statistics">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <StatCard
+                label="Published articles"
+                value={analytics.data ? formatNumber(analytics.data.published_articles) : analytics.isLoading ? "…" : "—"}
+                hint="All-time total."
+              />
+              <StatCard
+                label="Drafts"
+                value={counts ? formatNumber(counts.draft) : articles.isLoading ? "…" : "—"}
+                hint={counts ? "Counted from your full article list." : articles.data?.complete === false ? "Totals are unavailable for lists over 500 articles." : "Draft totals are unavailable."}
+              />
+              <StatCard
+                label="Archived"
+                value={counts ? formatNumber(counts.archived) : articles.isLoading ? "…" : "—"}
+                hint={counts ? "Archived articles are not public." : articles.data?.complete === false ? "Totals are unavailable for lists over 500 articles." : "Archived total is unavailable."}
+              />
+              <StatCard
+                label="Recorded views"
+                value={analytics.data ? formatNumber(analytics.data.total_views) : analytics.isLoading ? "…" : "—"}
+                hint="Read events, not unique readers."
+              />
+              <StatCard
+                label="Public comments"
+                value={analytics.data ? formatNumber(analytics.data.total_approved_comments) : analytics.isLoading ? "…" : "—"}
+                hint="Hidden and rejected comments are excluded."
+              />
+              <StatCard
+                label="Average views per article"
+                value={analytics.data ? formatNumber(analytics.data.average_views_per_article) : analytics.isLoading ? "…" : "—"}
+                hint="All-time average."
+              />
+            </div>
+          </section>
+          {analytics.error ? <div className="mt-4"><ErrorState error={analytics.error} /></div> : null}
+          {articles.error ? <div className="mt-4"><ErrorState error={articles.error} onRetry={() => void articles.refetch()} /></div> : null}
+        </>
+      ) : (
+        <div className="mt-6 rounded-3xl border border-line bg-paper-raised p-5">
+          <h3 className="font-display text-2xl">Publishing tools aren’t available yet</h3>
+          <p className="mt-2 text-sm text-ink-soft">
+            {user?.is_verified
+              ? `Your current role is ${user.role}. Ask an administrator about author access.`
+              : "Verify your email and ask an administrator about author access to use publishing tools and analytics."}
+          </p>
+          <Link to="/account" className="mt-3 inline-block text-sm text-brand">View account</Link>
+        </div>
+      )}
       {canWrite ? (
         <div className="mt-8 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
           <section>

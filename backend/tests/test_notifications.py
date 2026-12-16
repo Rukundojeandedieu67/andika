@@ -130,19 +130,21 @@ def test_comments_replies_and_moderation_notify_the_other_person(client: TestCli
     assert listed.json()["items"][0]["message"].startswith("NoteBen")
     assert _types(client, reader) == []
 
-    pending = client.post(
+    published = client.post(
         f"/api/v1/posts/{article['id']}/comments",
         headers=_auth(guest),
-        json={"body": "This comment is waiting for review."},
+        json={"body": "This comment is published immediately."},
     )
-    assert pending.status_code == 201, pending.text
-    approved = client.patch(
-        f"/api/v1/posts/{article['id']}/moderation/comments/{pending.json()['id']}/status",
+    assert published.status_code == 201, published.text
+    assert published.json()["status"] == "approved"
+    assert "comment_received" in _types(client, author)
+    hidden_comment = client.patch(
+        f"/api/v1/posts/{article['id']}/moderation/comments/{published.json()['id']}/status",
         headers=_auth(author),
-        json={"status": "approved"},
+        json={"status": "hidden"},
     )
-    assert approved.status_code == 200, approved.text
-    assert "comment_approved" in _types(client, guest)
+    assert hidden_comment.status_code == 200, hidden_comment.text
+    assert "comment_hidden" in _types(client, guest)
     hidden = client.patch(
         f"/api/v1/posts/{article['id']}/moderation/comments/{reply.json()['id']}/status",
         headers=_auth(author),

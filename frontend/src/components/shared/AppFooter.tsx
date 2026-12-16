@@ -27,7 +27,7 @@ export function AppFooter() {
           <Link to="/search">Search</Link>
         </div>
         <p className="text-sm text-white/70">
-          Views are recorded reads. Comments shown publicly are approved comments.
+          Views are recorded reads. New comments publish immediately and can be reported for review.
         </p>
       </div>
     </footer>

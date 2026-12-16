@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/Field"
 import { Input } from "@/components/ui/Input"
 import { Pagination } from "@/components/ui/Pagination"
 import { Select } from "@/components/ui/Select"
+import { StatCard } from "@/components/ui/StatCard"
 import { formatDateTime, formatNumber, formatRate } from "@/lib/format"
 import { toApiError } from "@/lib/errors"
 import { adminContent, adminOverview, adminSeries, downloadAdminExport, type AnalyticsQuery } from "@/services/analytics"
@@ -20,29 +21,45 @@ import { adminComments, adminModerate, adminReports, adminReviewReport, delivery
 import { adminTags, deleteTag } from "@/services/taxonomy"
 import { searchStats } from "@/services/content"
 import { preferredVariant } from "@/lib/media-url"
-import type { CommentStatus } from "@/types/api"
 
 export function AdminHome() {
   const [query, setQuery] = useState<AnalyticsQuery>({ period: "day", compare: true })
   const overview = useQuery({ queryKey: ["admin-overview", query], queryFn: () => adminOverview(query) })
   return (
     <div>
-      <h2 className="font-display text-4xl">Platform</h2>
-      <p className="mt-2 text-sm text-ink-soft">There is no user-directory endpoint. Accounts are not listed or edited here.</p>
+      <h2 className="font-display text-4xl">Platform overview</h2>
+      <p className="mt-2 text-sm text-ink-soft">A snapshot of platform totals and activity for the selected period.</p>
       <div className="mt-4"><AnalyticsFilters query={query} onChange={setQuery} /></div>
-      {overview.isLoading ? <div className="mt-6 h-28 animate-pulse rounded-3xl bg-line" /> : null}
-      {overview.error ? <ErrorState error={overview.error} onRetry={() => void overview.refetch()} /> : null}
-      {overview.data ? (
-        <div className="mt-6 grid gap-3 md:grid-cols-3">
-          <p>Registered users: {formatNumber(overview.data.registered_users)}</p>
-          <p>Active users: {formatNumber(overview.data.active_users)}</p>
-          <p>Publications: {formatNumber(overview.data.publications)}</p>
-          <p>Published articles: {formatNumber(overview.data.published_articles)}</p>
-          <p>All-time views: {formatNumber(overview.data.total_views)}</p>
-          <p>Approved comments: {formatNumber(overview.data.total_approved_comments)}</p>
+      {overview.isLoading ? (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading platform statistics">
+          {Array.from({ length: 6 }, (_, index) => <div key={index} className="h-32 animate-pulse rounded-3xl bg-line" />)}
         </div>
       ) : null}
-      {overview.data ? <p className="mt-3 text-sm">{overview.data.active_user_definition}</p> : null}
+      {overview.error ? <ErrorState error={overview.error} onRetry={() => void overview.refetch()} /> : null}
+      {overview.data ? (
+        <>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <StatCard label="Registered users" value={formatNumber(overview.data.registered_users)} hint="All registered accounts." />
+            <StatCard label="Active users" value={formatNumber(overview.data.active_users)} hint="Signed in during the selected period." />
+            <StatCard label="Publications" value={formatNumber(overview.data.publications)} hint={`${formatNumber(overview.data.active_public_publications)} active and public.`} />
+            <StatCard label="Published articles" value={formatNumber(overview.data.published_articles)} hint="All-time total." />
+            <StatCard label="Recorded views" value={formatNumber(overview.data.total_views)} hint="Read events, not unique readers." />
+            <StatCard label="Public comments" value={formatNumber(overview.data.total_approved_comments)} hint="Hidden and rejected comments are excluded." />
+          </div>
+          <section className="mt-8">
+            <h3 className="font-display text-2xl">Activity in the selected period</h3>
+            <p className="mt-1 text-sm text-ink-soft">
+              {overview.data.window.date_from} to {overview.data.window.date_to} (UTC)
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <StatCard label="New registrations" value={formatNumber(overview.data.period_registrations)} />
+              <StatCard label="Articles published" value={formatNumber(overview.data.period_articles_published)} />
+              <StatCard label="Publications created" value={formatNumber(overview.data.period_publications)} />
+            </div>
+          </section>
+        </>
+      ) : null}
+      {overview.data ? <p className="mt-4 text-sm text-ink-soft">{overview.data.active_user_definition}</p> : null}
       <AnalyticsNotes limitations={overview.data?.limitations} />
     </div>
   )
@@ -166,34 +183,59 @@ export function AdminTagsPage() {
 
 export function AdminCommentsPage() {
   const [status, setStatus] = useState("")
+  const [page, setPage] = useState(1)
   const query = useQuery({
-    queryKey: ["admin-comments", status],
-    queryFn: () => adminComments({ page: 1, page_size: 20, status: status || undefined }),
+    queryKey: ["admin-comments", status, page],
+    queryFn: () => adminComments({ page, page_size: 20, status: status || undefined }),
   })
   const logs = useQuery({ queryKey: ["moderation-logs"], queryFn: () => moderationLogs(1) })
   return (
     <div>
       <h2 className="font-display text-4xl">Comments</h2>
-      <p className="mt-2 text-sm text-ink-soft">Administrators can reject a comment. Article authors can approve or hide, not reject.</p>
-      <Select className="mt-4 max-w-xs" aria-label="Comment status" value={status} onChange={(event) => setStatus(event.target.value)}>
+      <p className="mt-2 text-sm text-ink-soft">New comments publish immediately. Hide or reject comments that violate the community rules.</p>
+      <Select className="mt-4 max-w-xs" aria-label="Filter comments by status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}>
         <option value="">Any</option>
-        <option value="pending">Pending</option>
-        <option value="approved">Approved</option>
+        <option value="pending">Pending (legacy)</option>
+        <option value="approved">Published</option>
         <option value="hidden">Hidden</option>
         <option value="rejected">Rejected</option>
       </Select>
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.data?.items.map((comment) => (
-        <article key={comment.id} className="mt-3 rounded-2xl border border-line p-3 text-sm">
-          <p>{comment.status} · {comment.author.username}</p>
-          <p>{comment.deleted_at ? "Removed" : comment.body}</p>
-          <div className="mt-2 flex gap-2">
-            {(["approved", "hidden", "rejected"] as CommentStatus[]).map((next) => (
-              <button key={next} type="button" onClick={() => adminModerate(comment.id, next).then(() => query.refetch()).catch((error: unknown) => toast.error(toApiError(error).message))}>{next}</button>
-            ))}
+        <article key={comment.id} className="mt-3 rounded-2xl border border-line bg-paper-raised p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">
+              {comment.status === "approved"
+                ? "Published"
+                : comment.status === "pending"
+                  ? "Pending (legacy)"
+                  : comment.status.charAt(0).toUpperCase() + comment.status.slice(1)}{" "}
+              · {comment.author.username}
+            </p>
+            <time className="text-xs text-ink-soft">{formatDateTime(comment.created_at)}</time>
+          </div>
+          <p className="mt-2 whitespace-pre-wrap">{comment.deleted_at ? "This comment was removed." : comment.body}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {comment.status !== "approved" ? (
+              <Button size="sm" variant="secondary" onClick={() => adminModerate(comment.id, "approved").then(() => query.refetch()).catch((error: unknown) => toast.error(toApiError(error).message))}>
+                {comment.status === "hidden" ? "Restore" : "Publish"}
+              </Button>
+            ) : null}
+            {comment.status !== "hidden" && comment.status !== "rejected" ? (
+              <Button size="sm" variant="secondary" onClick={() => adminModerate(comment.id, "hidden").then(() => query.refetch()).catch((error: unknown) => toast.error(toApiError(error).message))}>Hide</Button>
+            ) : null}
+            {comment.status !== "rejected" ? (
+              <Button size="sm" variant="danger" onClick={() => adminModerate(comment.id, "rejected").then(() => query.refetch()).catch((error: unknown) => toast.error(toApiError(error).message))}>Reject</Button>
+            ) : null}
           </div>
         </article>
       ))}
+      {query.data && query.data.items.length === 0 ? <EmptyState title="No comments found" body="Try another status filter or check back when readers have commented." /> : null}
+      {query.data && query.data.total > query.data.page_size ? (
+        <div className="mt-4">
+          <Pagination page={query.data.page} pageSize={query.data.page_size} total={query.data.total} onPage={setPage} />
+        </div>
+      ) : null}
       <h3 className="mt-8 font-display text-2xl">Audit log</h3>
       {logs.data?.items.map((log) => (
         <p key={log.id} className="text-sm">{formatDateTime(log.created_at)} · {log.action} · {log.previous_status} to {log.new_status}</p>

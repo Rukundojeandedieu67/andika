@@ -5,9 +5,11 @@ import { toast } from "sonner"
 import { useAuth } from "@/hooks/useAuth"
 import { Button } from "@/components/ui/Button"
 import { EmptyState } from "@/components/ui/EmptyState"
+import { ErrorState } from "@/components/ui/ErrorState"
 import { Field } from "@/components/ui/Field"
 import { Input } from "@/components/ui/Input"
 import { Select } from "@/components/ui/Select"
+import { StatCard } from "@/components/ui/StatCard"
 import { Textarea } from "@/components/ui/Textarea"
 import { toApiError } from "@/lib/errors"
 import { canInviteRole, canRevokeInvitation } from "@/features/publications/publication-desk"
@@ -251,17 +253,65 @@ export function PublicationManagePage() {
         <h3 className="font-display text-2xl">Analytics</h3>
         <p className="text-sm text-ink-soft">Active publication authors are authors of currently published articles in this scope.</p>
         <AnalyticsFilters query={analyticsQuery} onChange={setAnalyticsQuery} />
-        {overview.error ? <p className="mt-3 text-sm">{toApiError(overview.error).message}</p> : null}
-        {overview.data ? <p className="mt-3">Scope {overview.data.scope}. Published {formatNumber(overview.data.published_articles)}. Period views {formatNumber(overview.data.period_views)}. Active authors {formatNumber(overview.data.active_authors)}.</p> : null}
-        <table className="mt-3 w-full text-sm">
-          <tbody>
-            {performance.data?.items.map((item) => (
-              <tr key={item.id}><td>{item.title}</td><td>{formatNumber(item.views)}</td><td>{formatRate(item.engagement_rate)}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        {overview.isLoading ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+            {Array.from({ length: 6 }, (_, index) => <div key={index} className="h-32 animate-pulse rounded-3xl bg-line" />)}
+          </div>
+        ) : null}
+        {overview.error ? <div className="mt-3"><ErrorState error={overview.error} onRetry={() => void overview.refetch()} /></div> : null}
+        {overview.data ? (
+          <>
+            <p className="mt-3 text-sm text-ink-soft">
+              Showing {overview.data.scope} publication activity from {overview.data.window.date_from} to {overview.data.window.date_to} (UTC).
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <StatCard label="Published articles" value={formatNumber(overview.data.published_articles)} hint="All-time total." />
+              <StatCard label="Active authors" value={formatNumber(overview.data.active_authors)} hint="Authors of currently published articles." />
+              <StatCard label="Recorded views" value={formatNumber(overview.data.total_views)} hint="Read events, not unique readers." />
+              <StatCard label="Public comments" value={formatNumber(overview.data.total_approved_comments)} hint="Hidden and rejected comments are excluded." />
+              <StatCard label="Views in this period" value={formatNumber(overview.data.period_views)} />
+              <StatCard label="Public comments in this period" value={formatNumber(overview.data.period_approved_comments)} />
+              <StatCard label="Articles published in this period" value={formatNumber(overview.data.period_articles_published)} />
+              <StatCard label="Average views per article" value={formatNumber(overview.data.average_views_per_article)} hint="All-time average." />
+            </div>
+          </>
+        ) : null}
+        {performance.error ? <div className="mt-4"><ErrorState error={performance.error} onRetry={() => void performance.refetch()} /></div> : null}
+        {performance.data ? (
+          <div className="mt-5 overflow-x-auto rounded-2xl border border-line">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead className="bg-paper text-ink-soft">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Article</th>
+                  <th className="px-4 py-3 font-medium">Views</th>
+                  <th className="px-4 py-3 font-medium">Public comments</th>
+                  <th className="px-4 py-3 font-medium">Engagement</th>
+                </tr>
+              </thead>
+              <tbody>
+                {performance.data.items.map((item) => (
+                  <tr key={item.id} className="border-t border-line">
+                    <td className="px-4 py-3">
+                      <Link to={`/workspace/articles/${item.id}?publication=${id}`} className="text-brand hover:underline">{item.title}</Link>
+                    </td>
+                    <td className="px-4 py-3">{formatNumber(item.views)}</td>
+                    <td className="px-4 py-3">{formatNumber(item.approved_comments)}</td>
+                    <td className="px-4 py-3">{formatRate(item.engagement_rate)}</td>
+                  </tr>
+                ))}
+                {performance.data.items.length === 0 ? (
+                  <tr><td colSpan={4} className="px-4 py-6 text-center text-ink-soft">No published articles in this period.</td></tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {authors.error ? <div className="mt-4"><ErrorState error={authors.error} onRetry={() => void authors.refetch()} /></div> : null}
         {authors.data?.items.map((author) => (
-          <p key={author.user_id} className="text-sm">{author.username}: {author.published_articles} articles, {author.views} views</p>
+          <p key={author.user_id} className="mt-3 text-sm">
+            <Link to={`/authors/${author.username}`} className="text-brand hover:underline">{author.username}</Link>
+            {" · "}{formatNumber(author.published_articles)} articles · {formatNumber(author.views)} views
+          </p>
         ))}
         <Button className="mt-3" onClick={() => downloadPublicationExport(id, analyticsQuery)}>Export CSV</Button>
         <AnalyticsNotes limitations={overview.data?.limitations} />
