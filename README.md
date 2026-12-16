@@ -46,8 +46,9 @@ andika/
 ```
 
 Operational detail for the API lives in [backend/README.md](backend/README.md).
-For the production Vercel, Render, Supabase, and Docker setup, follow
-[the deployment guide](docs/deployment.md).
+For the complete, indexed project documentation, start at
+[docs/README.md](docs/README.md). The production Vercel, Render, Supabase,
+and Docker setup is in [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Run the API
 
@@ -106,6 +107,18 @@ Browser clients should keep the access token in memory. The refresh token is als
 Password reset and verification links carry the token in the URL fragment (`#token=`). If SMTP is not configured, the API says delivery is not configured and, in development, writes the unsent message under `backend/var/mail/`.
 
 A password must be 12 to 1024 characters, include a letter and a number, and must not contain the username or the email name.
+
+### Initial super administrator
+
+To create the first administrator, set `BOOTSTRAP_SUPER_ADMIN=true` and provide
+`SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_USERNAME`, and a `SUPER_ADMIN_PASSWORD` of at
+least 12 characters in the backend environment. `SUPER_ADMIN_FULL_NAME` is
+optional. Deploy after the Alembic migrations have run; API startup ensures
+the account, or run `python -m app.scripts.create_super_admin` once from
+`backend` after migrations. Existing accounts are promoted without changing
+their password. After the account is created, set
+`BOOTSTRAP_SUPER_ADMIN=false` and remove `SUPER_ADMIN_PASSWORD` from the
+deployment environment.
 
 ## Articles
 

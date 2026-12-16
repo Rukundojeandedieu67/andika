@@ -60,6 +60,71 @@ def test_cors_accepts_comma_separated_and_json_values() -> None:
     assert json_settings.cors_origins == ["https://andika.example"]
 
 
+def test_super_admin_bootstrap_configuration_is_normalized_and_secret() -> None:
+    settings = Settings(
+        _env_file=None,
+        bootstrap_super_admin=True,
+        super_admin_email="  ADMIN@Example.com ",
+        super_admin_username="  admin ",
+        super_admin_full_name=" Admin User ",
+        super_admin_password="UnloggedSecret123",
+    )
+
+    assert settings.super_admin_email == "admin@example.com"
+    assert settings.super_admin_username == "admin"
+    assert settings.super_admin_full_name == "Admin User"
+    assert "UnloggedSecret123" not in repr(settings)
+
+
+def test_empty_super_admin_settings_are_none_when_disabled() -> None:
+    settings = Settings(
+        _env_file=None,
+        super_admin_email=" ",
+        super_admin_username="",
+        super_admin_full_name="",
+        super_admin_password="",
+    )
+
+    assert settings.bootstrap_super_admin is False
+    assert settings.super_admin_email is None
+    assert settings.super_admin_username is None
+    assert settings.super_admin_full_name is None
+    assert settings.super_admin_password is None
+
+
+def test_super_admin_bootstrap_rejects_missing_invalid_and_weak_values() -> None:
+    supplied_secret = "MustNotAppear123"
+    with pytest.raises(ValidationError, match="requires SUPER_ADMIN_EMAIL") as missing:
+        Settings(
+            _env_file=None,
+            bootstrap_super_admin=True,
+            super_admin_username="admin",
+            super_admin_password=supplied_secret,
+        )
+    assert supplied_secret not in str(missing.value)
+
+    with pytest.raises(ValidationError, match="valid email address"):
+        Settings(
+            _env_file=None,
+            bootstrap_super_admin=True,
+            super_admin_email="not-an-email",
+            super_admin_username="admin",
+            super_admin_password="StrongPassword123",
+        )
+
+    weak_password = "short-pass"
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(
+            _env_file=None,
+            bootstrap_super_admin=True,
+            super_admin_email="admin@example.com",
+            super_admin_username="admin",
+            super_admin_password=weak_password,
+        )
+    assert "at least 12 characters" in str(exc_info.value)
+    assert weak_password not in str(exc_info.value)
+
+
 def test_invalid_database_url_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(environment="development", database_url="sqlite:///andika.db")

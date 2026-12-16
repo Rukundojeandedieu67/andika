@@ -8,7 +8,16 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import unquote, urlparse
 
-from pydantic import Field, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    EmailStr,
+    Field,
+    SecretStr,
+    TypeAdapter,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app import __version__
@@ -67,6 +76,7 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
         cli_parse_args=False,
+        hide_input_in_errors=True,
     )
 
     app_name: str = "ANDIKA"
@@ -85,6 +95,16 @@ class Settings(BaseSettings):
     email_verification_token_expire_hours: int = Field(default=24, gt=0, le=72)
     verification_resend_cooldown_seconds: int = Field(default=60, gt=0, le=3600)
     auth_rate_limit_enabled: bool = True
+
+    bootstrap_super_admin: bool = False
+    super_admin_email: str | None = Field(
+        default=None, max_length=320, validate_default=True
+    )
+    super_admin_username: str | None = Field(
+        default=None, max_length=30, validate_default=True
+    )
+    super_admin_full_name: str | None = Field(default=None, max_length=120)
+    super_admin_password: SecretStr | None = Field(default=None, validate_default=True)
 
     public_app_url: str = "http://localhost:5173"
     refresh_cookie_samesite: Literal["strict", "lax", "none"] = "strict"
@@ -208,6 +228,74 @@ class Settings(BaseSettings):
     def normalize_cookie_samesite(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip().lower()
+        return value
+
+    @field_validator(
+        "super_admin_email",
+        "super_admin_username",
+        "super_admin_full_name",
+        mode="before",
+    )
+    @classmethod
+    def normalize_optional_super_admin_text(
+        cls, value: object, info: ValidationInfo
+    ) -> object:
+        if isinstance(value, str):
+            normalized = value.strip()
+            if normalized == "":
+                return None
+            if info.field_name == "super_admin_email":
+                return normalized.casefold()
+            return normalized
+        return value
+
+    @field_validator("super_admin_password", mode="before")
+    @classmethod
+    def normalize_optional_super_admin_password(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        if isinstance(value, SecretStr) and value.get_secret_value().strip() == "":
+            return None
+        return value
+
+    @field_validator("super_admin_email")
+    @classmethod
+    def validate_super_admin_email(
+        cls, value: str | None, info: ValidationInfo
+    ) -> str | None:
+        if not info.data.get("bootstrap_super_admin"):
+            return value
+        if value is None:
+            raise ValueError("BOOTSTRAP_SUPER_ADMIN requires SUPER_ADMIN_EMAIL.")
+        try:
+            return str(TypeAdapter(EmailStr).validate_python(value)).casefold()
+        except ValidationError as exc:
+            raise ValueError("SUPER_ADMIN_EMAIL must be a valid email address.") from exc
+
+    @field_validator("super_admin_username")
+    @classmethod
+    def validate_super_admin_username(
+        cls, value: str | None, info: ValidationInfo
+    ) -> str | None:
+        if info.data.get("bootstrap_super_admin") and value is None:
+            raise ValueError("BOOTSTRAP_SUPER_ADMIN requires SUPER_ADMIN_USERNAME.")
+        return value
+
+    @field_validator("super_admin_password")
+    @classmethod
+    def validate_super_admin_password(
+        cls, value: SecretStr | None, info: ValidationInfo
+    ) -> SecretStr | None:
+        if not info.data.get("bootstrap_super_admin"):
+            return value
+        if value is None:
+            raise ValueError("BOOTSTRAP_SUPER_ADMIN requires SUPER_ADMIN_PASSWORD.")
+
+        password_value = value.get_secret_value()
+        if len(password_value) < 12:
+            raise ValueError("SUPER_ADMIN_PASSWORD must be at least 12 characters.")
+        if len(password_value) > 1024:
+            raise ValueError("SUPER_ADMIN_PASSWORD must be at most 1024 characters.")
         return value
 
     @property

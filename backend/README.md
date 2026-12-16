@@ -171,7 +171,7 @@ The pytest suite matches `search_document` on SQLite, including one-character ty
 
 ## Production deployment
 
-See [the production deployment guide](../docs/deployment.md) for Docker, Render pre-deploy migrations, Supabase PostgreSQL and Storage configuration, Vercel environment variables, and production CORS/cookie setup.
+See [the production deployment guide](../docs/DEPLOYMENT.md) for Docker, Render pre-deploy migrations, Supabase PostgreSQL and Storage configuration, Vercel environment variables, and production CORS/cookie setup.
 
 ## Notifications
 

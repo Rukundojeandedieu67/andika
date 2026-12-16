@@ -17,8 +17,9 @@ from starlette.responses import Response
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.dependencies import SettingsDep
-from app.database.session import dispose_engine
+from app.database.session import dispose_engine, get_session_factory
 from app.schemas.common import RootResponse
+from app.services.bootstrap_service import ensure_super_admin
 
 logger = logging.getLogger("andika")
 
@@ -58,6 +59,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         settings.app_version,
         settings.environment,
     )
+    if settings.bootstrap_super_admin:
+        try:
+            with get_session_factory()() as session:
+                ensure_super_admin(session, settings)
+                session.commit()
+        except Exception as exc:  # noqa: BLE001
+            logger.error("Super admin bootstrap failed (%s).", type(exc).__name__)
     yield
     dispose_engine()
     logger.info("Application shutdown complete")
