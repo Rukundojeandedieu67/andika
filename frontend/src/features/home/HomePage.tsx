@@ -23,7 +23,7 @@ export function HomePage() {
 
   return (
     <main className="home-page">
-      <section className="home-hero" style={leadImage ? { backgroundImage: `linear-gradient(90deg,rgba(8,24,20,.82),rgba(8,24,20,.2)),url("${leadImage}")` } : undefined}>
+      <section className="home-hero" style={leadImage ? { backgroundImage: `linear-gradient(90deg,rgba(3,14,34,.88),rgba(3,14,34,.3)),url("${leadImage}")` } : undefined}>
         <div className="home-hero__inner">
           <span className="home-eyebrow"><Sparkles size={14} /> STORIES THAT MOVE US FORWARD</span>
           <h1>Ideas. Knowledge.<br />A More Informed World.</h1>

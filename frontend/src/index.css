@@ -4,40 +4,40 @@
 
 :root {
   color-scheme: light;
-  --paper: #f3eee4;
-  --paper-raised: #fffdf8;
-  --ink: #1c1915;
-  --ink-soft: #5e574e;
-  --line: #e3d9c8;
-  --brand: #1d5c4a;
-  --brand-strong: #12382d;
-  --forest: #1a3c34;
-  --accent: #e07a3d;
-  --danger: #9b2c2c;
-  --success: #1d5c4a;
-  --focus: #1d5c4a;
-  --shadow: 0 18px 50px rgba(28, 25, 21, 0.08);
-  --header: rgba(243, 238, 228, 0.88);
+  --paper: #f3f8fc;
+  --paper-raised: #ffffff;
+  --ink: #071b35;
+  --ink-soft: #52677f;
+  --line: #d7e3ed;
+  --brand: #064a75;
+  --brand-strong: #032b4d;
+  --forest: #061c3a;
+  --accent: #006e83;
+  --danger: #a53d52;
+  --success: #087586;
+  --focus: #007f96;
+  --shadow: 0 18px 50px rgba(5, 24, 51, 0.1);
+  --header: rgba(243, 248, 252, 0.9);
   --radius: 0.9rem;
   --duration: 180ms;
 }
 
 .dark {
   color-scheme: dark;
-  --paper: #121614;
-  --paper-raised: #1b211e;
-  --ink: #f3efe6;
-  --ink-soft: #b7aea0;
-  --line: #2d3530;
-  --brand: #7dbaa6;
-  --brand-strong: #d7efe6;
-  --forest: #10241f;
-  --accent: #e08a55;
-  --danger: #f0a3a3;
-  --success: #8dceba;
-  --focus: #8dceba;
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
-  --header: rgba(18, 22, 20, 0.88);
+  --paper: #071525;
+  --paper-raised: #10243a;
+  --ink: #edf7ff;
+  --ink-soft: #a8bfd3;
+  --line: #263d56;
+  --brand: #65cfdb;
+  --brand-strong: #b8eef2;
+  --forest: #041226;
+  --accent: #007e94;
+  --danger: #ff9dad;
+  --success: #70d7cf;
+  --focus: #65cfdb;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+  --header: rgba(7, 21, 37, 0.9);
 }
 
 @theme inline {
@@ -71,14 +71,82 @@ body,
   min-height: 100%;
 }
 
+#root {
+  position: relative;
+  isolation: isolate;
+}
+
 body {
   margin: 0;
-  background: var(--paper);
+  background:
+    radial-gradient(ellipse at 12% 9%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 30%),
+    var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 1.0625rem;
   line-height: 1.6;
   text-rendering: optimizeLegibility;
+}
+
+.writing-ambience {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #00a5b8;
+  pointer-events: none;
+}
+
+.writing-ambience__stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: writing-trace 22s ease-in-out infinite;
+}
+
+.writing-ambience__stroke--second {
+  animation-delay: -8s;
+}
+
+.writing-ambience__stroke--third {
+  animation-delay: -15s;
+}
+
+@keyframes writing-trace {
+  0%,
+  8% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  24% {
+    opacity: 0.24;
+  }
+
+  58% {
+    stroke-dashoffset: 0;
+    opacity: 0.2;
+  }
+
+  78%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .writing-ambience__stroke {
+    stroke-dashoffset: 0;
+    opacity: 0.1;
+    animation: none;
+  }
 }
 
 button,

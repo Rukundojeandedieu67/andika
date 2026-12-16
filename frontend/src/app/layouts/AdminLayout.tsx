@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router"
 import { AppFooter } from "@/components/shared/AppFooter"
+import { BrandLink } from "@/components/shared/BrandLink"
 
 const items = [
   { to: "/admin", label: "Overview", end: true },
@@ -16,10 +17,10 @@ const items = [
 
 export function AdminLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-paper">
+    <div className="flex min-h-screen flex-col">
       <div className="grid flex-1 lg:grid-cols-[240px_1fr]">
         <aside className="bg-forest px-4 py-6 text-[#f4efe6]">
-          <NavLink to="/" className="font-display text-2xl">ANDIKA</NavLink>
+          <BrandLink className="text-[#f4efe6]" />
           <p className="text-xs tracking-[0.16em] text-white/60 uppercase">Administration</p>
           <nav className="mt-6 grid gap-1" aria-label="Administration">
             {items.map((item) => (

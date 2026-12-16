@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/hooks/useAuth"
 import { useTheme } from "@/hooks/useTheme"
 import { AppFooter } from "@/components/shared/AppFooter"
+import { BrandLink } from "@/components/shared/BrandLink"
 import { Avatar } from "@/components/ui/Avatar"
 import { Dropdown, DropdownItem } from "@/components/ui/Dropdown"
 import { displayName } from "@/lib/format"
@@ -49,9 +50,7 @@ export function PublicLayout() {
           >
             <Menu size={20} />
           </button>
-          <Link to="/" className="font-display text-2xl tracking-tight">
-            ANDIKA
-          </Link>
+          <BrandLink className="text-ink" />
           <nav className="hidden items-center gap-4 text-sm md:flex" aria-label="Primary">
             {links.map((link) => (
               <NavLink
@@ -132,7 +131,7 @@ export function PublicLayout() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-6 flex items-center justify-between">
-              <span className="font-display text-2xl">ANDIKA</span>
+              <BrandLink className="text-ink" />
               <button type="button" aria-label="Close menu" onClick={() => setOpen(false)}>
                 <X />
               </button>

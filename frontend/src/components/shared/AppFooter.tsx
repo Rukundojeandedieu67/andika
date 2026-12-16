@@ -5,7 +5,13 @@ export function AppFooter() {
     <footer className="mt-auto bg-forest text-[#f4efe6]">
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-12 md:grid-cols-4">
         <div>
-          <p className="font-display text-2xl">ANDIKA</p>
+          <div className="w-fit rounded-lg bg-white px-2 py-1">
+            <img
+              src="/andikalogo.png"
+              alt="ANDIKA — Write. Publish. Inspire."
+              className="block w-40"
+            />
+          </div>
           <p className="mt-2 text-sm text-white/70">Ideas, knowledge, and a more informed world.</p>
         </div>
         <div className="grid gap-2 text-sm">

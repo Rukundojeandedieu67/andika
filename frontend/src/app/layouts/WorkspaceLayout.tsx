@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth"
 import { useTheme } from "@/hooks/useTheme"
 import { displayName } from "@/lib/format"
 import { AppFooter } from "@/components/shared/AppFooter"
+import { BrandLink } from "@/components/shared/BrandLink"
 
 const items = [
   { to: "/workspace", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -19,11 +20,11 @@ export function WorkspaceLayout() {
   const { theme, toggle } = useTheme()
   const navigate = useNavigate()
   return (
-    <div className="flex min-h-screen flex-col bg-paper">
+    <div className="flex min-h-screen flex-col">
       <div className="grid flex-1 lg:grid-cols-[240px_1fr]">
         <aside className="flex flex-col bg-forest text-[#f4efe6]">
           <div className="px-5 py-6">
-            <NavLink to="/" className="font-display text-2xl tracking-tight">ANDIKA</NavLink>
+            <BrandLink className="text-[#f4efe6]" />
             <p className="text-xs tracking-[0.16em] text-white/60 uppercase">Workspace</p>
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3 lg:grid lg:overflow-visible" aria-label="Workspace">
