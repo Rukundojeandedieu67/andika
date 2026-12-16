@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/hooks/useAuth"
 import { useTheme } from "@/hooks/useTheme"
+import { AppFooter } from "@/components/shared/AppFooter"
 import { Avatar } from "@/components/ui/Avatar"
 import { Dropdown, DropdownItem } from "@/components/ui/Dropdown"
 import { displayName } from "@/lib/format"
@@ -37,7 +38,7 @@ export function PublicLayout() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 border-b border-line bg-[var(--header)] backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
           <button
@@ -154,30 +155,10 @@ export function PublicLayout() {
           </nav>
         </div>
       ) : null}
-      <Outlet />
-      <footer className="mt-16 bg-forest text-[#f4efe6]">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-12 md:grid-cols-4">
-          <div>
-            <p className="font-display text-2xl">ANDIKA</p>
-            <p className="mt-2 text-sm text-white/70">Ideas, knowledge, and a more informed world.</p>
-          </div>
-          <div className="grid gap-2 text-sm">
-            <p className="text-xs tracking-[0.16em] text-white/50 uppercase">Explore</p>
-            <Link to="/articles">Articles</Link>
-            <Link to="/publications">Publications</Link>
-            <Link to="/categories">Categories</Link>
-          </div>
-          <div className="grid gap-2 text-sm">
-            <p className="text-xs tracking-[0.16em] text-white/50 uppercase">Community</p>
-            <Link to="/authors">Authors</Link>
-            <Link to="/tags">Tags</Link>
-            <Link to="/search">Search</Link>
-          </div>
-          <p className="text-sm text-white/70">
-            Views are recorded reads. Comments shown publicly are approved comments.
-          </p>
-        </div>
-      </footer>
+      <div className="flex-1">
+        <Outlet />
+      </div>
+      <AppFooter />
     </div>
   )
 }
