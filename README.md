@@ -94,7 +94,36 @@ Open http://localhost:5173. `VITE_API_BASE_URL` stays `/api/v1` locally. Vite pr
 
 There is no user-directory API. Administration covers platform analytics, articles, categories, tags, comments, reports, media, search totals, and email delivery counts.
 
-Startup does not create tables. Schema changes go through Alembic.
+The application process does not create tables. Local deployments apply
+Alembic explicitly; the Docker image applies migrations before starting the
+API.
+
+## Deploying with Docker
+
+The Render API service builds `backend/Dockerfile`. Set these production
+environment variables in Render:
+
+- `ENVIRONMENT=production` and `DEBUG=false`
+- `DATABASE_URL` for the Supabase Postgres session pooler (port 5432; include
+  `sslmode=require`)
+- `JWT_SECRET_KEY` with a unique value of at least 32 characters
+- `CORS_ORIGINS` for the frontend origin and `ALLOWED_HOSTS` for the API host
+- `PUBLIC_APP_URL` for the deployed frontend
+- `STORAGE_PROVIDER=supabase`, `MEDIA_DELIVERY=private`,
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and
+  `SUPABASE_STORAGE_BUCKET`
+
+The container runs `alembic upgrade head` before Uvicorn. A migration failure
+is logged and stops the container instead of starting the API. Leave Render's
+API service **Docker Command** field empty so it uses the Dockerfile `CMD`.
+The existing Render Pre-Deploy Command is `alembic upgrade head`; prefer that
+one-off migration step if the service will ever run multiple instances, rather
+than having every instance apply migrations at startup.
+
+The search migration uses PostgreSQL's `pg_trgm` extension for fuzzy-search
+indexes. Enable `pg_trgm` in Supabase to ensure those indexes are created. The
+existing migration attempts to create it but continues without the trigram
+indexes if the database role cannot enable the extension.
 
 ## Accounts
 

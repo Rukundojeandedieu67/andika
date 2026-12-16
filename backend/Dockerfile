@@ -20,6 +20,7 @@ COPY alembic.ini ./
 
 USER app
 
-EXPOSE 8000
+EXPOSE 10000
 
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-2}"]
+# Render's Docker Command must be empty for the API service to use this CMD.
+CMD ["sh", "-c", "alembic upgrade head || { echo 'ERROR: Database migrations failed; refusing to start API.' >&2; exit 1; }; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers ${WEB_CONCURRENCY:-2}"]
