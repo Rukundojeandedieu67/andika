@@ -23,7 +23,7 @@ _PERMISSIONS = (
 def upgrade() -> None:
     """Add moderator and super-administrator roles and permission overrides."""
 
-    op.drop_constraint("ck_users_role", "users", type_="check")
+    op.drop_constraint(op.f("ck_users_role"), "users", type_="check")
     op.create_check_constraint(
         "role",
         "users",
@@ -141,7 +141,7 @@ def downgrade() -> None:
         table_name="user_permission_overrides",
     )
     op.drop_table("user_permission_overrides")
-    op.drop_constraint("ck_users_role", "users", type_="check")
+    op.drop_constraint(op.f("ck_users_role"), "users", type_="check")
     op.create_check_constraint(
         "role",
         "users",
