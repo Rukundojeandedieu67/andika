@@ -38,7 +38,7 @@ def test_bootstrap_creates_verified_active_administrator(
     assert user.email == "admin@example.com"
     assert user.username_key == "admin"
     assert user.full_name == "Admin User"
-    assert user.role is UserRole.ADMIN
+    assert user.role is UserRole.SUPER_ADMIN
     assert user.is_active is True
     assert user.is_verified is True
     assert verify_password("StrongBootstrap123", user.hashed_password)
@@ -86,7 +86,7 @@ def test_bootstrap_promotes_existing_user_without_changing_password(
     assert promoted is not None
     assert promoted.id == user.id
     assert promoted.hashed_password == original_hash
-    assert promoted.role is UserRole.ADMIN
+    assert promoted.role is UserRole.SUPER_ADMIN
     assert promoted.is_active is True
     assert promoted.is_verified is True
 
@@ -136,6 +136,6 @@ def test_application_startup_runs_bootstrap(monkeypatch: pytest.MonkeyPatch) -> 
     with TestClient(app), get_session_factory()() as session:
         user = session.query(User).filter_by(email="startup@example.com").one()
 
-    assert user.role is UserRole.ADMIN
+    assert user.role is UserRole.SUPER_ADMIN
     assert user.is_active is True
     assert user.is_verified is True

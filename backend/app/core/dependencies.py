@@ -104,13 +104,23 @@ def _require_role(user: User, allowed: set[UserRole]) -> User:
 def get_current_author(user: Annotated[User, Depends(get_current_active_user)]) -> User:
     """Allow authors and administrators."""
 
-    return _require_role(user, {UserRole.AUTHOR, UserRole.ADMIN})
+    return _require_role(
+        user, {UserRole.AUTHOR, UserRole.ADMIN, UserRole.SUPER_ADMIN}
+    )
 
 
 def get_current_admin(user: Annotated[User, Depends(get_current_active_user)]) -> User:
-    """Allow administrators."""
+    """Allow administrators and super administrators."""
 
-    return _require_role(user, {UserRole.ADMIN})
+    return _require_role(user, {UserRole.ADMIN, UserRole.SUPER_ADMIN})
+
+
+def get_current_super_admin(
+    user: Annotated[User, Depends(get_current_active_user)],
+) -> User:
+    """Allow only the configured super administrator."""
+
+    return _require_role(user, {UserRole.SUPER_ADMIN})
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -118,6 +128,7 @@ ActiveUser = Annotated[User, Depends(get_current_active_user)]
 VerifiedUser = Annotated[User, Depends(get_current_verified_user)]
 AuthorUser = Annotated[User, Depends(get_current_author)]
 AdminUser = Annotated[User, Depends(get_current_admin)]
+SuperAdminUser = Annotated[User, Depends(get_current_super_admin)]
 OptionalUser = Annotated[User | None, Depends(get_optional_user)]
 
 __all__ = [
@@ -128,10 +139,12 @@ __all__ = [
     "DatabaseSession",
     "OptionalUser",
     "SettingsDep",
+    "SuperAdminUser",
     "VerifiedUser",
     "get_current_active_user",
     "get_current_admin",
     "get_current_author",
+    "get_current_super_admin",
     "get_current_user",
     "get_current_verified_user",
     "get_db",

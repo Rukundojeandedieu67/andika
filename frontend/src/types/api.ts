@@ -1,5 +1,10 @@
-export type UserRole = "reader" | "author" | "administrator"
-export type PostStatus = "draft" | "published" | "archived"
+export type UserRole =
+  | "reader"
+  | "author"
+  | "moderator"
+  | "administrator"
+  | "super_administrator"
+export type PostStatus = "draft" | "published" | "archived" | "hidden"
 export type EditorialStatus =
   | "draft"
   | "submitted"
@@ -78,6 +83,43 @@ export interface UserPublic extends AuthorPublic {
   created_at: string
   updated_at: string
   last_login_at: string | null
+}
+
+export interface ManagedUser {
+  id: string
+  username: string
+  email: string
+  full_name: string | null
+  role: UserRole
+  is_active: boolean
+}
+
+export interface ContentPermission {
+  key: string
+  label: string
+  allowed: boolean
+  overridden: boolean
+}
+
+export interface ManagedUserPermissions {
+  user: ManagedUser
+  permissions: ContentPermission[]
+}
+
+export interface MyContentPermissions {
+  permissions: string[]
+  platform_permissions: string[]
+}
+
+export interface AccessControlAudit {
+  id: string
+  actor_id: string
+  target_user_id: string
+  action: string
+  permission: string | null
+  previous_value: string | null
+  new_value: string
+  created_at: string
 }
 
 export interface AccessTokenResponse {
@@ -420,7 +462,18 @@ export interface PostReportRead {
   reviewed_at: string | null
   resolution_details: string | null
   reporter: AuthorPublic
-  post: { id: string; title: string; slug: string }
+  post: { id: string; title: string; slug: string; status: PostStatus }
+}
+
+export interface PostModerationLog {
+  id: string
+  post_id: string
+  moderator_id: string
+  action: "hide" | "restore"
+  previous_status: PostStatus
+  new_status: PostStatus
+  reason: string | null
+  created_at: string
 }
 
 export interface ModerationLog {

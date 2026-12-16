@@ -97,7 +97,7 @@ export function PublicLayout() {
               >
                 <DropdownItem onClick={() => navigate("/account")}>Profile</DropdownItem>
                 <DropdownItem onClick={() => navigate("/workspace")}>Workspace</DropdownItem>
-                {user.role === "administrator" ? (
+                {user.role === "administrator" || user.role === "super_administrator" ? (
                   <DropdownItem onClick={() => navigate("/admin")}>Administration</DropdownItem>
                 ) : null}
                 <DropdownItem

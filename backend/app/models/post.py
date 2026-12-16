@@ -40,6 +40,7 @@ class PostStatus(str, enum.Enum):
     DRAFT = "draft"
     PUBLISHED = "published"
     ARCHIVED = "archived"
+    HIDDEN = "hidden"
 
 
 class Post(Base):
@@ -48,7 +49,7 @@ class Post(Base):
     __tablename__ = "posts"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('draft', 'published', 'archived')",
+            "status IN ('draft', 'published', 'archived', 'hidden')",
             name="status",
         ),
         CheckConstraint(

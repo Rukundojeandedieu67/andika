@@ -22,16 +22,17 @@ See [AUTHENTICATION.md](AUTHENTICATION.md).
 | Health/system | `GET /health`, `GET /health/database`, `GET /system` | Public |
 | Auth | register, login, refresh, logout, password reset, optional email verification | Public except logout |
 | Users | `GET/PATCH /users/me` | Authenticated |
-| Posts | public article feeds, owner/editorial operations, revisions, views | Mixed |
+| Posts | public article feeds, permission-checked owner/editorial operations, revisions, views, reactions, reports | Mixed |
 | Categories/tags | public listings; create/update/admin operations | Public or role-restricted |
-| Media | upload, metadata, signed variants, administration | Author/admin or public for eligible article images |
+| Media | upload, metadata, signed variants, administration | `posts.create` for uploads; owners/admins for private management; public for eligible article images |
 | Publications | publication management, membership, invitations, editorial queue | Public and member/owner/editor roles |
 | Comments | public comments, replies, reports, moderation | Mixed |
 | Search/discovery | suggestions, search, authors/publications/articles discovery | Public |
 | Notifications | notification list, read state, preferences, delivery stats | Authenticated/admin |
 | Analytics | author, publication, platform analytics and CSV exports | Author/publication role/admin |
 | Chats | conversations and messages | Authenticated participant |
-| Moderation | comment reports, moderation status, audit logs | Administrators/article authors as applicable |
+| Moderation | post/comment reports, permission-checked moderation status, audit logs | Moderators and users with delegated permissions |
+| Access control | effective permission reads, user role/permission management, audit history | Authenticated user for own permissions; super administrator for management |
 
 ## Common examples
 
@@ -64,6 +65,47 @@ Content-Type: application/json
 
 {"title":"Example article","excerpt":"A short summary","content":"Article body","allow_comments":true}
 ```
+
+Post engagement and moderation:
+
+```http
+GET /api/v1/posts/{post_id}/engagement
+POST /api/v1/posts/{post_id}/like
+DELETE /api/v1/posts/{post_id}/like
+POST /api/v1/posts/{post_id}/report
+
+GET /api/v1/moderation/post-reports?status=open
+PATCH /api/v1/moderation/post-reports/{report_id}
+PATCH /api/v1/moderation/posts/{post_id}/status
+GET /api/v1/moderation/post-logs
+```
+
+Engagement counts are public; like and report writes require authentication. A
+user can report a post only once. Reporting never changes post visibility.
+Administrators can resolve or dismiss reports separately from hiding or
+restoring a published post. Hide and restore decisions are recorded in the
+post moderation history. Hidden posts are excluded from public reads and feeds,
+but remain available to their authors and users authorized to manage posts.
+
+Content permissions and delegation:
+
+```http
+GET /api/v1/access-control/me
+GET /api/v1/access-control/users?page=1&page_size=25&search=writer
+GET /api/v1/access-control/users/{user_id}/permissions
+PATCH /api/v1/access-control/users/{user_id}/permissions
+PATCH /api/v1/access-control/users/{user_id}/role
+GET /api/v1/access-control/audit
+```
+
+The self endpoint returns the caller's effective content permission keys and
+the subset usable for platform-wide moderation.
+Only the configured super administrator can manage other users' roles and
+content permission overrides. Moderator and administrator access to content
+operations is checked by the corresponding permission at the API boundary.
+Permission and role changes are retained in the access-control audit history.
+Apply Alembic migrations through revision `ab81f7c042de` before deploying the
+backend or frontend changes.
 
 Upload media:
 

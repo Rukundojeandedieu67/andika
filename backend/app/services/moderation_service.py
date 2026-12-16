@@ -17,6 +17,7 @@ from app.repositories.comment_report_repository import CommentReportRepository
 from app.repositories.comment_repository import CommentRepository
 from app.repositories.moderation_repository import ModerationRepository
 from app.services.exceptions import ConflictError, NotFoundError, ServiceError
+from app.services.permissions import has_platform_permission, require_permission
 
 _AUTHOR_TRANSITIONS = {
     (CommentStatus.PENDING, CommentStatus.APPROVED),
@@ -44,6 +45,7 @@ def moderate_for_author(
 ) -> Comment:
     """Apply a decision the article author is allowed to make."""
 
+    require_permission(session, actor, "comments.moderate")
     post = _authored_post(session, post_id, actor)
     comment = _comment_on_post(session, comment_id, post.id, lock=True)
     return _change_status(
@@ -64,8 +66,9 @@ def moderate_for_admin(
     status: CommentStatus,
     reason: str | None,
 ) -> Comment:
-    """Apply an administrator decision and record it."""
+    """Apply a moderator decision and record it."""
 
+    require_platform_reviewer(session, actor, "comments.moderate")
     comment = CommentRepository(session).get(comment_id, lock=True)
     if comment is None:
         raise NotFoundError("Comment not found.")
@@ -89,6 +92,7 @@ def create_report(
 ) -> CommentReport:
     """Record a report. The comment stays in place until a moderator decides."""
 
+    require_permission(session, reporter, "comments.report")
     comment = CommentRepository(session).get(comment_id)
     if (
         comment is None
@@ -124,13 +128,16 @@ def review_report(
 ) -> CommentReport:
     """Resolve or dismiss a report without deleting the comment."""
 
+    if post_id is not None:
+        require_permission(session, actor, "comments.moderate")
+        _authored_post(session, post_id, actor)
+    else:
+        require_platform_reviewer(session, actor, "reports.content_review")
     report = CommentReportRepository(session).get(report_id)
     if report is None:
         raise NotFoundError("Report not found.")
-    if post_id is not None:
-        _authored_post(session, post_id, actor)
-        if report.comment.post_id != post_id:
-            raise NotFoundError("Report not found.")
+    if post_id is not None and report.comment.post_id != post_id:
+        raise NotFoundError("Report not found.")
     if report.status is not ReportStatus.OPEN:
         raise ConflictError("That report has already been reviewed.")
     now = datetime.now(UTC)
@@ -196,7 +203,17 @@ def _action(previous: CommentStatus, new: CommentStatus) -> str:
 def require_article_author(session: Session, post_id: uuid.UUID, actor: User) -> Post:
     """Return the article when the caller wrote it."""
 
+    require_permission(session, actor, "comments.moderate")
     return _authored_post(session, post_id, actor)
+
+
+def require_platform_reviewer(
+    session: Session, actor: User, permission: str
+) -> None:
+    """Require an explicitly granted platform-review permission."""
+
+    if not has_platform_permission(session, actor, permission):
+        raise ServiceError("You do not have permission to perform this action.", 403)
 
 
 def _authored_post(session: Session, post_id: uuid.UUID, actor: User) -> Post:

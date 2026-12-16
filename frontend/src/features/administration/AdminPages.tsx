@@ -17,10 +17,11 @@ import { AnalyticsFilters, AnalyticsNotes } from "@/features/analytics/AuthorAna
 import { listAllPosts } from "@/services/content"
 import { adminCategories, createCategory, deleteCategory, setCategoryStatus } from "@/services/taxonomy"
 import { adminDeleteMedia, adminMedia } from "@/services/media"
-import { adminComments, adminModerate, adminPostReports, adminReports, adminReviewPostReport, adminReviewReport, deliveryStats, moderationLogs } from "@/services/community"
+import { adminComments, adminModerate, adminModeratePost, adminPostReports, adminReports, adminReviewPostReport, adminReviewReport, deliveryStats, moderationLogs, postModerationLogs } from "@/services/community"
 import { adminTags, deleteTag } from "@/services/taxonomy"
 import { searchStats } from "@/services/content"
 import { preferredVariant } from "@/lib/media-url"
+import { useContentPermissions } from "@/hooks/useContentPermissions"
 
 export function AdminHome() {
   const [query, setQuery] = useState<AnalyticsQuery>({ period: "day", compare: true })
@@ -97,7 +98,8 @@ export function AdminAnalyticsPage() {
   )
 }
 
-export function AdminArticlesPage() {
+export function AdminArticlesPage({ moderationOnly = false }: { moderationOnly?: boolean }) {
+  const permissions = useContentPermissions()
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("")
   const [page, setPage] = useState(1)
@@ -115,11 +117,48 @@ export function AdminArticlesPage() {
           <option value="draft">Draft</option>
           <option value="published">Published</option>
           <option value="archived">Archived</option>
+          <option value="hidden">Hidden (moderation)</option>
         </Select>
       </div>
       <div className="mt-4 grid gap-2">
         {query.data?.items.map((post) => (
-          <Link key={post.id} to={`/workspace/articles/${post.id}`}>{post.title} · {post.status} · {post.author.username}</Link>
+          <div key={post.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
+            {moderationOnly ? (
+              <span className="min-w-0 flex-1">
+                {post.title} · {post.status} · {post.author.username}
+              </span>
+            ) : (
+              <Link to={`/workspace/articles/${post.id}`} className="min-w-0 flex-1">
+              {post.title} · {post.status} · {post.author.username}
+              </Link>
+            )}
+            {permissions.can("posts.moderate") && post.status === "published" ? (
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => {
+                  if (!window.confirm(`Hide “${post.title}” from public readers?`)) return
+                  adminModeratePost(post.id, "hide", "Hidden by an administrator.")
+                    .then(() => query.refetch())
+                    .catch((error: unknown) => toast.error(toApiError(error).message))
+                }}
+              >
+                Hide
+              </Button>
+            ) : permissions.can("posts.moderate") && post.status === "hidden" ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  adminModeratePost(post.id, "restore")
+                    .then(() => query.refetch())
+                    .catch((error: unknown) => toast.error(toApiError(error).message))
+                }}
+              >
+                Restore
+              </Button>
+            ) : null}
+          </div>
         ))}
       </div>
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
@@ -245,10 +284,16 @@ export function AdminCommentsPage() {
 }
 
 export function AdminReportsPage() {
+  const permissions = useContentPermissions()
   const query = useQuery({ queryKey: ["admin-reports"], queryFn: () => adminReports({ page: 1, page_size: 20, status: "open" }) })
   const postReports = useQuery({
     queryKey: ["admin-post-reports"],
     queryFn: () => adminPostReports({ page: 1, page_size: 20, status: "open" }),
+  })
+  const postLogs = useQuery({
+    queryKey: ["post-moderation-logs"],
+    queryFn: () => postModerationLogs(),
+    enabled: permissions.can("posts.moderate"),
   })
   return (
     <div>
@@ -261,6 +306,30 @@ export function AdminReportsPage() {
           <Link to={`/articles/${report.post.slug}`} className="font-medium">{report.post.title}</Link>
           <p>{report.reason} · {report.status} · reported by {report.reporter.username}</p>
           {report.description ? <p className="mt-1">{report.description}</p> : null}
+          {permissions.can("posts.moderate") && report.post.status === "published" ? (
+            <Button
+              className="mt-2"
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                if (!window.confirm(`Hide “${report.post.title}” from public readers?`)) return
+                adminModeratePost(report.post_id, "hide", report.reason)
+                  .then(() => Promise.all([postReports.refetch(), postLogs.refetch()]))
+                  .catch((error: unknown) => toast.error(toApiError(error).message))
+              }}
+            >
+              Hide post
+            </Button>
+          ) : permissions.can("posts.moderate") && report.post.status === "hidden" ? (
+            <Button
+              className="mt-2"
+              size="sm"
+              variant="secondary"
+              onClick={() => adminModeratePost(report.post_id, "restore").then(() => Promise.all([postReports.refetch(), postLogs.refetch()])).catch((error: unknown) => toast.error(toApiError(error).message))}
+            >
+              Restore post
+            </Button>
+          ) : null}
           {report.status === "open" ? (
             <div className="mt-2 flex gap-2">
               <Button size="sm" onClick={() => adminReviewPostReport(report.id, "resolved").then(() => postReports.refetch()).catch((error: unknown) => toast.error(toApiError(error).message))}>Resolve</Button>
@@ -270,6 +339,14 @@ export function AdminReportsPage() {
         </article>
       ))}
       {postReports.data?.items.length === 0 ? <EmptyState title="No reported posts" body="New post reports will appear here for review." /> : null}
+      {permissions.can("posts.moderate") ? <h3 className="mt-8 font-display text-2xl">Post moderation history</h3> : null}
+      {postLogs.error ? <ErrorState error={postLogs.error} onRetry={() => void postLogs.refetch()} /> : null}
+      {postLogs.data?.items.map((log) => (
+        <p key={log.id} className="mt-2 text-sm">
+          {formatDateTime(log.created_at)} · {log.action} · {log.previous_status} to {log.new_status}
+          {log.reason ? ` · ${log.reason}` : ""}
+        </p>
+      ))}
       {query.data?.items.map((report) => (
         <div key={report.id} className="mt-3 text-sm">
           {report.reason} · {report.status} · {report.reporter.username}

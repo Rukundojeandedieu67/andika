@@ -1,18 +1,18 @@
 import type { PostStatus } from "@/types/api"
 
-export const articleStatuses = ["draft", "published", "archived"] as const
+export const articleStatuses = ["draft", "published", "archived", "hidden"] as const
 
 const mediaTypes = new Set(["image/jpeg", "image/png", "image/webp"])
 const maxMediaBytes = 10 * 1024 * 1024
 
 export function statusTone(status: string): "neutral" | "brand" | "accent" {
   if (status === "published") return "brand"
-  if (status === "archived") return "accent"
+  if (status === "archived" || status === "hidden") return "accent"
   return "neutral"
 }
 
 export function countByStatus(items: Array<{ status: PostStatus }>) {
-  const counts = { draft: 0, published: 0, archived: 0 }
+  const counts = { draft: 0, published: 0, archived: 0, hidden: 0 }
   for (const item of items) counts[item.status] += 1
   return counts
 }

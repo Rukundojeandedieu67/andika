@@ -6,12 +6,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.core.dependencies import AdminUser, DatabaseSession
+from app.core.dependencies import CurrentUser, DatabaseSession
 from app.models.comment import CommentStatus
 from app.models.comment_report import ReportStatus
 from app.repositories.comment_report_repository import CommentReportRepository
 from app.repositories.comment_repository import CommentRepository
 from app.repositories.moderation_repository import ModerationRepository
+from app.repositories.post_moderation_repository import PostModerationRepository
 from app.repositories.post_report_repository import PostReportRepository
 from app.schemas.common import ErrorResponse
 from app.schemas.moderation import (
@@ -20,6 +21,9 @@ from app.schemas.moderation import (
     ModerationLogPage,
     ModerationLogRead,
     ModerationStatusUpdate,
+    PostModerationLogPage,
+    PostModerationLogRead,
+    PostModerationUpdate,
     PostReportPage,
     PostReportRead,
     PostReportUpdate,
@@ -27,8 +31,8 @@ from app.schemas.moderation import (
     ReportRead,
     ReportUpdate,
 )
-from app.services import moderation_service
-from app.services import post_engagement_service
+from app.schemas.post import PostRead
+from app.services import moderation_service, post_engagement_service
 from app.services.exceptions import ServiceError
 
 router = APIRouter()
@@ -53,7 +57,7 @@ def _raise_service_error(exc: ServiceError) -> None:
     responses=_ERRORS,
 )
 def list_comments(
-    _: AdminUser,
+    actor: CurrentUser,
     session: DatabaseSession,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -66,6 +70,12 @@ def list_comments(
 ) -> ModerationCommentPage:
     """Return comments across the platform, including ones that are not public."""
 
+    try:
+        moderation_service.require_platform_reviewer(
+            session, actor, "comments.moderate"
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
     items, total = CommentRepository(session).page_for_moderation(
         page=page,
         page_size=page_size,
@@ -93,7 +103,7 @@ def list_comments(
 def set_comment_status(
     comment_id: UUID,
     payload: ModerationStatusUpdate,
-    admin: AdminUser,
+    admin: CurrentUser,
     session: DatabaseSession,
 ) -> ModerationComment:
     """Approve, hide, reject, or restore a comment. The decision is written to the audit log."""
@@ -118,7 +128,7 @@ def set_comment_status(
     responses=_ERRORS,
 )
 def list_reports(
-    _: AdminUser,
+    actor: CurrentUser,
     session: DatabaseSession,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -129,6 +139,12 @@ def list_reports(
 ) -> ReportPage:
     """Return reports. Reporter email addresses are not included."""
 
+    try:
+        moderation_service.require_platform_reviewer(
+            session, actor, "reports.content_review"
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
     items, total = CommentReportRepository(session).page(
         page=page,
         page_size=page_size,
@@ -152,7 +168,7 @@ def list_reports(
     responses=_ERRORS,
 )
 def list_post_reports(
-    _: AdminUser,
+    actor: CurrentUser,
     session: DatabaseSession,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -163,6 +179,12 @@ def list_post_reports(
 ) -> PostReportPage:
     """Return paginated post reports with post context for triage."""
 
+    try:
+        moderation_service.require_platform_reviewer(
+            session, actor, "reports.content_review"
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
     items, total = PostReportRepository(session).page(
         page=page,
         page_size=page_size,
@@ -188,7 +210,7 @@ def list_post_reports(
 def review_post_report(
     report_id: UUID,
     payload: PostReportUpdate,
-    admin: AdminUser,
+    admin: CurrentUser,
     session: DatabaseSession,
 ) -> PostReportRead:
     """Record a moderator decision; reviewing a report does not alter its post."""
@@ -207,6 +229,67 @@ def review_post_report(
 
 
 @router.patch(
+    "/posts/{post_id}/status",
+    response_model=PostRead,
+    summary="Hide or restore a post",
+    responses=_ERRORS,
+)
+def moderate_post(
+    post_id: UUID,
+    payload: PostModerationUpdate,
+    admin: CurrentUser,
+    session: DatabaseSession,
+) -> PostRead:
+    """Hide or restore a public post and record the administrator decision."""
+
+    try:
+        post = post_engagement_service.moderate_post(
+            session,
+            post_id=post_id,
+            actor=admin,
+            action=payload.action,
+            reason=payload.reason,
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    return PostRead.model_validate(post)
+
+
+@router.get(
+    "/post-logs",
+    response_model=PostModerationLogPage,
+    summary="List post moderation history",
+    responses=_ERRORS,
+)
+def list_post_moderation_logs(
+    actor: CurrentUser,
+    session: DatabaseSession,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    post_id: UUID | None = None,
+) -> PostModerationLogPage:
+    """Return immutable post hide and restore decisions."""
+
+    try:
+        moderation_service.require_platform_reviewer(
+            session, actor, "posts.moderate"
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    items, total = PostModerationRepository(session).page(
+        page=page,
+        page_size=page_size,
+        post_id=post_id,
+    )
+    return PostModerationLogPage(
+        items=[PostModerationLogRead.model_validate(item) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.patch(
     "/reports/{report_id}",
     response_model=ReportRead,
     summary="Review a comment report",
@@ -215,7 +298,7 @@ def review_post_report(
 def review_report(
     report_id: UUID,
     payload: ReportUpdate,
-    admin: AdminUser,
+    admin: CurrentUser,
     session: DatabaseSession,
 ) -> ReportRead:
     """Resolve or dismiss a report. The comment is not deleted."""
@@ -239,7 +322,7 @@ def review_report(
     responses=_ERRORS,
 )
 def list_logs(
-    _: AdminUser,
+    actor: CurrentUser,
     session: DatabaseSession,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -250,6 +333,12 @@ def list_logs(
 ) -> ModerationLogPage:
     """Return moderation decisions. These records are not editable."""
 
+    try:
+        moderation_service.require_platform_reviewer(
+            session, actor, "comments.moderate"
+        )
+    except ServiceError as exc:
+        _raise_service_error(exc)
     items, total = ModerationRepository(session).page(
         page=page,
         page_size=page_size,

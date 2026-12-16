@@ -8,8 +8,8 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.post_report import PostReport
 from app.models.comment_report import ReportStatus
+from app.models.post_report import PostReport
 
 
 class PostReportRepository:

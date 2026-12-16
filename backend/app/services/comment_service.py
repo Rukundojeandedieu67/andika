@@ -17,6 +17,7 @@ from app.models.user import User
 from app.repositories.comment_repository import CommentRepository
 from app.schemas.comment import CommentRead
 from app.services.exceptions import ConflictError, NotFoundError, ServiceError
+from app.services.permissions import has_permission, require_permission
 
 REMOVED_BODY = "This comment was removed."
 
@@ -31,6 +32,7 @@ def create_comment(
 ) -> Comment:
     """Add a root comment or a reply on a published article that allows discussion."""
 
+    require_permission(session, author, "comments.create")
     post = _open_post(session, post_id)
     parent = _reply_parent(session, post, parent_id)
     comments = CommentRepository(session)
@@ -68,6 +70,7 @@ def update_comment(
     """Replace the body of a comment owned by the caller."""
 
     comment = _owned(session, comment_id, actor)
+    require_permission(session, actor, "comments.update_own")
     if comment.body == body:
         return comment
     duplicate = CommentRepository(session).find_duplicate(
@@ -89,7 +92,18 @@ def update_comment(
 def delete_comment(session: Session, comment_id: uuid.UUID, actor: User) -> None:
     """Hide a comment body without removing its author or its replies."""
 
-    comment = _owned(session, comment_id, actor)
+    comment = CommentRepository(session).get(comment_id)
+    if comment is None or comment.deleted_at is not None:
+        raise NotFoundError("Comment not found.")
+    if comment.author_id == actor.id:
+        if not (
+            has_permission(session, actor, "comments.delete_own")
+            or has_permission(session, actor, "comments.delete_any")
+        ):
+            raise ServiceError("You do not have permission to perform this action.", 403)
+    else:
+        if not has_permission(session, actor, "comments.delete_any"):
+            raise NotFoundError("Comment not found.")
     now = datetime.now(UTC)
     comment.deleted_at = now
     comment.updated_at = now

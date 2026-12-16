@@ -496,3 +496,50 @@ def test_post_engagement_does_not_disclose_drafts(client: TestClient) -> None:
         == 404
     )
 
+
+def test_post_moderation_hides_restores_and_audits(client: TestClient) -> None:
+    author = _author(client, "Ada", "ada.post-moderation@example.com")
+    reader = _reader(client, "Reader", "reader.post-moderation@example.com")
+    admin = _admin(client)
+    article = _publish(client, author)
+    post_id = str(article["id"])
+    slug = str(article["slug"])
+
+    forbidden = client.patch(
+        f"/api/v1/moderation/posts/{post_id}/status",
+        headers=_auth(reader),
+        json={"action": "hide"},
+    )
+    assert forbidden.status_code == 403
+    hidden = client.patch(
+        f"/api/v1/moderation/posts/{post_id}/status",
+        headers=_auth(admin),
+        json={"action": "hide", "reason": "Under review"},
+    )
+    assert hidden.status_code == 200
+    assert hidden.json()["status"] == "hidden"
+    assert client.get(f"/api/v1/posts/{slug}").status_code == 404
+    assert client.get(f"/api/v1/posts/{post_id}/engagement").status_code == 404
+    hidden_posts = client.get(
+        "/api/v1/posts/admin/all",
+        headers=_auth(admin),
+        params={"status": "hidden"},
+    )
+    assert hidden_posts.status_code == 200
+    assert hidden_posts.json()["total"] == 1
+
+    logs = client.get("/api/v1/moderation/post-logs", headers=_auth(admin))
+    assert logs.status_code == 200
+    assert logs.json()["total"] == 1
+    assert logs.json()["items"][0]["action"] == "hide"
+    assert client.get("/api/v1/moderation/post-logs", headers=_auth(reader)).status_code == 403
+
+    restored = client.patch(
+        f"/api/v1/moderation/posts/{post_id}/status",
+        headers=_auth(admin),
+        json={"action": "restore"},
+    )
+    assert restored.status_code == 200
+    assert restored.json()["status"] == "published"
+    assert client.get(f"/api/v1/posts/{slug}").status_code == 200
+

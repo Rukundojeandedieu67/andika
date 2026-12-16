@@ -157,9 +157,9 @@ export function PublicationManagePage() {
               }
           updatePublication(id, fields).then(() => { toast.success("Settings saved."); refresh() }).catch((error: unknown) => toast.error(toApiError(error).message))
         }}>
-          {isOwner ? <Field label="Name" htmlFor="pub-name"><Input id="pub-name" name="name" required defaultValue={publication.name} /></Field> : null}
-          <Field label="Description" htmlFor="description"><Textarea id="description" name="description" defaultValue={publication.description ?? ""} /></Field>
-          <Field label="Website" htmlFor="website"><Input id="website" name="website" defaultValue={publication.website_url ?? ""} placeholder="https://" /></Field>
+          {isOwner ? <Field label="Name" htmlFor="pub-name"><Input id="pub-name" name="name" required maxLength={120} pattern=".*\S.*" defaultValue={publication.name} /></Field> : null}
+          <Field label="Description" htmlFor="description"><Textarea id="description" name="description" maxLength={4000} defaultValue={publication.description ?? ""} /></Field>
+          <Field label="Website" htmlFor="website"><Input id="website" name="website" type="url" maxLength={500} pattern="https?://.+" title="Enter an absolute http or https URL." defaultValue={publication.website_url ?? ""} placeholder="https://" /></Field>
           <Field label="Contact email" htmlFor="contact"><Input id="contact" name="contact" type="email" defaultValue={publication.contact_email ?? ""} /></Field>
           {isOwner ? (
             <>

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.models.comment import CommentStatus
 from app.models.comment_report import ReportReason, ReportStatus
+from app.models.post import PostStatus
 from app.schemas.post import AuthorPublic
 
 
@@ -146,6 +147,7 @@ class PostReportArticle(BaseModel):
     id: UUID
     title: str
     slug: str
+    status: PostStatus
 
 
 class PostReportRead(BaseModel):
@@ -169,6 +171,51 @@ class PostReportPage(BaseModel):
     """One page of post reports."""
 
     items: list[PostReportRead]
+    page: int
+    page_size: int
+    total: int
+
+
+class PostModerationUpdate(BaseModel):
+    """Hide or restore a published post."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: str
+    reason: str | None = None
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value: str) -> str:
+        if value not in {"hide", "restore"}:
+            raise ValueError("Action must be hide or restore.")
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str | None) -> str | None:
+        return _optional_text(value, max_length=500, label="Reason")
+
+
+class PostModerationLogRead(BaseModel):
+    """An immutable post moderation decision."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    post_id: UUID
+    moderator_id: UUID
+    action: str
+    previous_status: str
+    new_status: str
+    reason: str | None
+    created_at: datetime
+
+
+class PostModerationLogPage(BaseModel):
+    """A page of post moderation history."""
+
+    items: list[PostModerationLogRead]
     page: int
     page_size: int
     total: int

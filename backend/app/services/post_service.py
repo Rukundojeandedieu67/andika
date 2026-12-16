@@ -12,12 +12,13 @@ from app.models.editorial import EditorialStatus
 from app.models.post import Post, PostRedirect, PostStatus
 from app.models.post_revision import PostRevision
 from app.models.publication import MembershipRole, Publication
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.repositories.post_repository import PostRepository
 from app.schemas.post import PostCreate, PostListParams, PostUpdate
 from app.services.category_service import require_assignable
 from app.services.editorial_service import record_transition
 from app.services.exceptions import ConflictError, NotFoundError, ServiceError
+from app.services.permissions import has_permission, require_permission
 from app.services.post_revision_service import (
     get_revision,
     list_revisions,
@@ -50,6 +51,8 @@ def reading_time_minutes(content: str) -> int:
 def create_draft(session: Session, author: User, payload: PostCreate) -> Post:
     """Create a draft owned by the authenticated author."""
 
+    if payload.publication_id is None:
+        require_permission(session, author, "posts.create")
     if payload.author_id is not None:
         raise ServiceError("You do not have permission to perform this action.", 403)
     publication = _publication_for_new_article(session, author, payload.publication_id)
@@ -109,6 +112,7 @@ def list_mine(
 ) -> tuple[list[Post], int]:
     """Return the caller's own articles, including drafts and archived ones."""
 
+    require_permission(session, author, "posts.view")
     return PostRepository(session).list_for_author(author.id, params)
 
 
@@ -140,6 +144,7 @@ def get_owned(session: Session, post_id: uuid.UUID, author: User) -> Post:
     post = PostRepository(session).get(post_id)
     if post is None or post.deleted_at is not None or post.author_id != author.id:
         raise NotFoundError()
+    require_permission(session, author, "posts.view")
     return post
 
 
@@ -209,7 +214,9 @@ def publish_post(session: Session, post_id: uuid.UUID, actor: User) -> Post:
 
     post = _existing_post(session, post_id, lock=True)
     if post.publication_id is None:
-        _require_independent_editor(post, actor)
+        _require_independent_editor(
+            session, post, actor, permission="posts.publish"
+        )
     else:
         _require_publication_publisher(session, post, actor)
     if post.status is not PostStatus.DRAFT:
@@ -264,7 +271,16 @@ def archive_post(session: Session, post_id: uuid.UUID, actor: User) -> Post:
     """Hide an article from the public without deleting it."""
 
     post = _existing_post(session, post_id, lock=True)
-    _require_edit(session, post, actor)
+    if post.publication_id is None:
+        _require_independent_action(
+            session,
+            post,
+            actor,
+            own_permission="posts.archive",
+            any_permission="posts.archive",
+        )
+    else:
+        _require_edit(session, post, actor)
     if post.status is PostStatus.ARCHIVED:
         raise ConflictError("That article is already archived.")
     now = datetime.now(UTC)
@@ -287,7 +303,17 @@ def archive_post(session: Session, post_id: uuid.UUID, actor: User) -> Post:
 def delete_post(session: Session, post_id: uuid.UUID, actor: User) -> None:
     """Soft-delete an article so it no longer appears in any listing."""
 
-    post = get_editable_post(session, post_id, actor, lock=True)
+    post = _existing_post(session, post_id, lock=True)
+    if post.publication_id is None:
+        _require_independent_action(
+            session,
+            post,
+            actor,
+            own_permission="posts.delete_own",
+            any_permission="posts.delete_any",
+        )
+    else:
+        _require_edit(session, post, actor)
     post.deleted_at = datetime.now(UTC)
     post.updated_at = post.deleted_at
     _flush(session)
@@ -335,8 +361,6 @@ def _publication_for_new_article(
     session: Session, author: User, publication_id: uuid.UUID | None
 ) -> Publication | None:
     if publication_id is None:
-        if author.role not in {UserRole.AUTHOR, UserRole.ADMIN}:
-            raise ServiceError("You do not have permission to perform this action.", 403)
         return None
     publication = require_publication(session, publication_id)
     require_active_publication(publication)
@@ -344,15 +368,46 @@ def _publication_for_new_article(
     return publication
 
 
-def _require_independent_editor(post: Post, actor: User) -> None:
-    if actor.role is UserRole.ADMIN or post.author_id == actor.id:
+def _require_independent_action(
+    session: Session,
+    post: Post,
+    actor: User,
+    *,
+    own_permission: str,
+    any_permission: str,
+) -> None:
+    if post.author_id == actor.id:
+        if has_permission(session, actor, own_permission) or has_permission(
+            session, actor, any_permission
+        ):
+            return
+        raise ServiceError("You do not have permission to perform this action.", 403)
+    if not has_permission(session, actor, any_permission):
+        raise NotFoundError()
+
+
+def _require_independent_editor(
+    session: Session, post: Post, actor: User, *, permission: str
+) -> None:
+    if post.author_id == actor.id:
+        require_permission(session, actor, permission)
         return
-    raise NotFoundError()
+    if not has_permission(session, actor, "posts.update_any"):
+        raise NotFoundError()
+    require_permission(session, actor, permission)
 
 
 def _require_edit(session: Session, post: Post, actor: User) -> None:
     if post.publication_id is None:
-        _require_independent_editor(post, actor)
+        _require_independent_action(
+            session,
+            post,
+            actor,
+            own_permission="posts.update_own",
+            any_permission="posts.update_any",
+        )
+        return
+    if has_permission(session, actor, "posts.update_any"):
         return
     publication = require_publication(session, post.publication_id)
     membership = require_active_member(session, publication, actor)
@@ -373,7 +428,13 @@ def _require_edit(session: Session, post: Post, actor: User) -> None:
 
 def _require_unpublish(session: Session, post: Post, actor: User) -> None:
     if post.publication_id is None:
-        _require_independent_editor(post, actor)
+        _require_independent_editor(
+            session, post, actor, permission="posts.publish"
+        )
+        return
+    if has_permission(session, actor, "posts.update_any") and has_permission(
+        session, actor, "posts.publish"
+    ):
         return
     publication = require_publication(session, post.publication_id)
     require_active_publication(publication)
@@ -382,6 +443,10 @@ def _require_unpublish(session: Session, post: Post, actor: User) -> None:
 
 
 def _require_publication_publisher(session: Session, post: Post, actor: User) -> None:
+    if has_permission(session, actor, "posts.update_any") and has_permission(
+        session, actor, "posts.publish"
+    ):
+        return
     publication = require_publication(session, post.publication_id)  # type: ignore[arg-type]
     require_active_publication(publication)
     membership = require_active_member(session, publication, actor)

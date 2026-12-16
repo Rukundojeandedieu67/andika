@@ -4,6 +4,7 @@ Import each model module here so Alembic autogenerate can discover its tables.
 """
 
 from app.database.base import Base
+from app.models.access_control import AccessControlAuditLog, UserPermissionOverride
 from app.models.article_view import ArticleView
 from app.models.auth_session import AuthSession
 from app.models.auth_token import EmailVerificationToken, PasswordResetToken
@@ -22,6 +23,7 @@ from app.models.notification import (
     NotificationType,
 )
 from app.models.post import Post, PostRedirect, PostStatus
+from app.models.post_moderation_log import PostModerationLog
 from app.models.post_reaction import PostReaction
 from app.models.post_report import PostReport
 from app.models.post_revision import PostRevision
@@ -41,6 +43,7 @@ from app.models.tag import Tag
 from app.models.user import User, UserRole
 
 __all__ = [
+    "AccessControlAuditLog",
     "ArticleView",
     "AuthSession",
     "Base",
@@ -67,9 +70,10 @@ __all__ = [
     "NotificationType",
     "PasswordResetToken",
     "Post",
+    "PostModerationLog",
     "PostReaction",
-    "PostReport",
     "PostRedirect",
+    "PostReport",
     "PostRevision",
     "PostStatus",
     "Publication",
@@ -84,5 +88,6 @@ __all__ = [
     "StorageProvider",
     "Tag",
     "User",
+    "UserPermissionOverride",
     "UserRole",
 ]

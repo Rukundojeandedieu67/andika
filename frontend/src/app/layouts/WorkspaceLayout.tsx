@@ -1,6 +1,7 @@
 import { BarChart3, FileText, Images, LayoutDashboard, LogOut, MessagesSquare, Moon, Newspaper, Settings, Sun } from "lucide-react"
 import { NavLink, Outlet, useNavigate } from "react-router"
 import { useAuth } from "@/hooks/useAuth"
+import { useContentPermissions } from "@/hooks/useContentPermissions"
 import { useTheme } from "@/hooks/useTheme"
 import { displayName } from "@/lib/format"
 import { AppFooter } from "@/components/shared/AppFooter"
@@ -17,6 +18,7 @@ const items = [
 
 export function WorkspaceLayout() {
   const { user, logout } = useAuth()
+  const permissions = useContentPermissions()
   const { theme, toggle } = useTheme()
   const navigate = useNavigate()
   return (
@@ -51,9 +53,20 @@ export function WorkspaceLayout() {
               <Settings size={18} />
               {user ? displayName(user) : "Account"}
             </button>
-            {user?.role === "administrator" ? (
+            {user?.role === "administrator" || user?.role === "super_administrator" ? (
               <button type="button" className="rounded-xl px-3 py-2 text-left text-sm text-white/75" onClick={() => navigate("/admin")}>
                 Administration
+              </button>
+            ) : null}
+            {permissions.canModerate("comments.moderate") || permissions.canModerate("reports.content_review") || permissions.canModerate("posts.moderate") ? (
+              <button type="button" className="rounded-xl px-3 py-2 text-left text-sm text-white/75" onClick={() => navigate(
+                permissions.canModerate("comments.moderate")
+                  ? "/moderation/comments"
+                  : permissions.canModerate("reports.content_review")
+                    ? "/moderation/reports"
+                    : "/moderation/articles",
+              )}>
+                Content moderation
               </button>
             ) : null}
             <button type="button" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-white/75" onClick={() => void logout()}>

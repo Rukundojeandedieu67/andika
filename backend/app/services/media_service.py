@@ -27,6 +27,7 @@ from app.repositories.media_repository import MediaRepository
 from app.schemas.media import MediaUpdate
 from app.services.exceptions import ConflictError, NotFoundError, ServiceError
 from app.services.image_processing_service import EncodedImage, process_image
+from app.services.permissions import require_permission
 
 logger = logging.getLogger("andika.media")
 
@@ -67,6 +68,7 @@ def store_upload(
 ) -> tuple[Media, bool]:
     """Process an upload and store it. The second value is False when content is reused."""
 
+    require_permission(session, owner, "posts.create")
     safe_name = _safe_filename(filename)
     suffix = Path(safe_name).suffix.lower()
     if suffix in _DANGEROUS_SUFFIXES:
@@ -187,7 +189,7 @@ def get_visible(session: Session, media_id: uuid.UUID, actor: User) -> Media:
     media = MediaRepository(session).get(media_id)
     if media is None or media.deleted_at is not None:
         raise NotFoundError("Media not found.")
-    if actor.role is not UserRole.ADMIN and media.owner_id != actor.id:
+    if actor.role not in {UserRole.ADMIN, UserRole.SUPER_ADMIN} and media.owner_id != actor.id:
         raise NotFoundError("Media not found.")
     return media
 
@@ -236,7 +238,7 @@ def require_attachable(session: Session, media_id: uuid.UUID, actor: User) -> Me
     media = MediaRepository(session).get(media_id)
     if media is None or media.deleted_at is not None:
         raise NotFoundError("Media not found.")
-    if actor.role is not UserRole.ADMIN and media.owner_id != actor.id:
+    if actor.role not in {UserRole.ADMIN, UserRole.SUPER_ADMIN} and media.owner_id != actor.id:
         raise NotFoundError("Media not found.")
     if media.status is not MediaStatus.READY or media.storage_deleted_at is not None:
         raise ServiceError("That image is not available.", 422)
@@ -263,7 +265,8 @@ def can_deliver(session: Session, media: Media, actor: User | None) -> bool:
     ):
         return False
     if actor is not None and (
-        actor.role is UserRole.ADMIN or actor.id == media.owner_id
+        actor.role in {UserRole.ADMIN, UserRole.SUPER_ADMIN}
+        or actor.id == media.owner_id
     ):
         return True
     return _is_published(session, media.id) or _is_public_branding(session, media.id)

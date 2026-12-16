@@ -14,6 +14,7 @@ import type {
   ReportReason,
   ReportStatus,
   PostReportRead,
+  PostModerationLog,
 } from "@/types/api"
 
 export async function listComments(postId: string, page = 1) {
@@ -131,6 +132,21 @@ export async function adminReviewPostReport(
   const { data } = await api.patch<PostReportRead>(`/moderation/post-reports/${reportId}`, {
     status,
     resolution_details: resolutionDetails || null,
+  })
+  return data
+}
+
+export async function adminModeratePost(postId: string, action: "hide" | "restore", reason?: string) {
+  const { data } = await api.patch(`/moderation/posts/${postId}/status`, {
+    action,
+    reason: reason || null,
+  })
+  return data
+}
+
+export async function postModerationLogs(postId?: string) {
+  const { data } = await api.get<Page<PostModerationLog>>("/moderation/post-logs", {
+    params: { page: 1, page_size: 30, post_id: postId },
   })
   return data
 }

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input"
 import { Select } from "@/components/ui/Select"
 import { Textarea } from "@/components/ui/Textarea"
 import { useAuth } from "@/hooks/useAuth"
+import { useContentPermissions } from "@/hooks/useContentPermissions"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { toApiError } from "@/lib/errors"
 import { mediaFileError, statusTone } from "@/features/editor/article-desk"
@@ -55,9 +56,13 @@ export function EditorPage() {
   const [params] = useSearchParams()
   const publicationHint = params.get("publication")
   const { user } = useAuth()
+  const permissions = useContentPermissions()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const canOwnList = user?.role === "author" || user?.role === "administrator"
+  const canOwnList =
+    permissions.can("posts.create") ||
+    permissions.can("posts.update_own") ||
+    permissions.can("posts.update_any")
   usePageTitle(isNew ? "New article" : "Edit article")
   const existing = useQuery({
     queryKey: ["editor", id, publicationHint],

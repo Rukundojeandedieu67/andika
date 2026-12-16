@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate } from "react-router"
 import { AdminLayout } from "@/app/layouts/AdminLayout"
 import { PublicLayout } from "@/app/layouts/PublicLayout"
 import { WorkspaceLayout } from "@/app/layouts/WorkspaceLayout"
-import { GuestOnly, RequireAdmin, RequireAuth } from "@/app/router/guards"
+import { GuestOnly, RequireAdmin, RequireAuth, RequireModerator, RequireSuperAdmin } from "@/app/router/guards"
 import { NotFoundPage, RouteError } from "@/components/shared/states"
 import {
   AcceptInvitationPage,
@@ -50,8 +50,10 @@ import {
   AdminSearchPage,
   AdminTagsPage,
 } from "@/features/administration/AdminPages"
+import { AccessControlPage } from "@/features/administration/AccessControlPage"
 import { MyCommentsPage } from "@/features/comments/MyCommentsPage"
 import { ChatPage } from "@/features/chat/ChatPage"
+import { ModerationIndex } from "@/features/administration/ModerationIndex"
 
 export const router = createBrowserRouter([
   {
@@ -115,6 +117,31 @@ export const router = createBrowserRouter([
               { path: "media", element: <AdminMediaPage /> },
               { path: "search", element: <AdminSearchPage /> },
               { path: "delivery", element: <AdminDeliveryPage /> },
+              {
+                element: <RequireSuperAdmin />,
+                children: [{ path: "access-control", element: <AccessControlPage /> }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: "/moderation",
+    element: <RequireAuth />,
+    errorElement: <RouteError />,
+    children: [
+      {
+        element: <RequireModerator />,
+        children: [
+          {
+            element: <AdminLayout moderationOnly />,
+            children: [
+              { index: true, element: <ModerationIndex /> },
+              { path: "articles", element: <AdminArticlesPage moderationOnly /> },
+              { path: "comments", element: <AdminCommentsPage /> },
+              { path: "reports", element: <AdminReportsPage /> },
             ],
           },
         ],

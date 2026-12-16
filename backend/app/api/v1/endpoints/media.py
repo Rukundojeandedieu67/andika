@@ -17,7 +17,7 @@ from fastapi.responses import RedirectResponse
 
 from app.core.dependencies import (
     AdminUser,
-    AuthorUser,
+    CurrentUser,
     DatabaseSession,
     OptionalUser,
     SettingsDep,
@@ -67,7 +67,7 @@ def _storage() -> Storage:
     responses=_ERRORS,
 )
 async def upload_media(
-    author: AuthorUser,
+    author: CurrentUser,
     session: DatabaseSession,
     settings: SettingsDep,
     file: Annotated[UploadFile, File()],
@@ -75,7 +75,7 @@ async def upload_media(
     caption: Annotated[str | None, Form()] = None,
     alt_text: Annotated[str | None, Form()] = None,
 ) -> MediaRead | Response:
-    """Upload a JPEG, PNG, or WebP image. Readers cannot call this route."""
+    """Upload a JPEG, PNG, or WebP image when the caller can create posts."""
 
     limit_media_upload(settings, str(author.id))
     metadata = MediaUpdate(title=title, caption=caption, alt_text=alt_text)
@@ -112,7 +112,7 @@ async def upload_media(
     responses=_ERRORS,
 )
 def list_my_media(
-    author: AuthorUser,
+    author: CurrentUser,
     session: DatabaseSession,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -196,7 +196,7 @@ def admin_delete_media(
     summary="Get media metadata",
     responses=_ERRORS,
 )
-def get_media(media_id: UUID, author: AuthorUser, session: DatabaseSession) -> MediaRead:
+def get_media(media_id: UUID, author: CurrentUser, session: DatabaseSession) -> MediaRead:
     """Return one image belonging to the caller, or any image for an administrator."""
 
     try:
@@ -215,7 +215,7 @@ def get_media(media_id: UUID, author: AuthorUser, session: DatabaseSession) -> M
 def update_media(
     media_id: UUID,
     payload: MediaUpdate,
-    author: AuthorUser,
+    author: CurrentUser,
     session: DatabaseSession,
 ) -> MediaRead:
     """Change the title, caption, or alt text of an owned image."""
@@ -233,7 +233,7 @@ def update_media(
     summary="Delete media",
     responses=_ERRORS,
 )
-def delete_media(media_id: UUID, author: AuthorUser, session: DatabaseSession) -> Response:
+def delete_media(media_id: UUID, author: CurrentUser, session: DatabaseSession) -> Response:
     """Delete an owned image that is not attached to an article."""
 
     try:

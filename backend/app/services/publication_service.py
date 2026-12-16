@@ -174,12 +174,15 @@ def update_publication(
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         return _reload(session, publication.id)
-    if set(changes) == {"status"} and actor.role is UserRole.ADMIN:
+    if set(changes) == {"status"} and actor.role in {
+        UserRole.ADMIN,
+        UserRole.SUPER_ADMIN,
+    }:
         _apply_platform_status(session, publication, actor, changes["status"])
         return _reload(session, publication.id)
     membership = require_active_member(session, publication, actor)
     if "status" in changes:
-        if actor.role is not UserRole.ADMIN:
+        if actor.role not in {UserRole.ADMIN, UserRole.SUPER_ADMIN}:
             raise ServiceError(
                 "Only a platform administrator can suspend a publication.", 403
             )
@@ -535,7 +538,7 @@ def _apply_settings(
 def _apply_platform_status(
     session: Session, publication: Publication, actor: User, status: str
 ) -> None:
-    if actor.role is not UserRole.ADMIN:
+    if actor.role not in {UserRole.ADMIN, UserRole.SUPER_ADMIN}:
         raise ServiceError("Only a platform administrator can suspend a publication.", 403)
     target = PublicationStatus(status)
     if target is PublicationStatus.SUSPENDED:

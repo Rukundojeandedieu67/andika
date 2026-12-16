@@ -23,7 +23,9 @@ class UserRole(str, enum.Enum):
 
     READER = "reader"
     AUTHOR = "author"
+    MODERATOR = "moderator"
     ADMIN = "administrator"
+    SUPER_ADMIN = "super_administrator"
 
 
 class User(Base):
@@ -32,7 +34,8 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(
-            "role IN ('reader', 'author', 'administrator')",
+            "role IN ('reader', 'author', 'moderator', 'administrator', "
+            "'super_administrator')",
             name="role",
         ),
         Index("ix_users_created_at", "created_at"),

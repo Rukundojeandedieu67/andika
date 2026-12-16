@@ -9,8 +9,6 @@ from fastapi.responses import RedirectResponse
 
 from app.core.config import get_settings
 from app.core.dependencies import (
-    AdminUser,
-    AuthorUser,
     CurrentUser,
     DatabaseSession,
     OptionalUser,
@@ -21,13 +19,19 @@ from app.core.rate_limit import limit_reports
 from app.models.post import Post, PostStatus
 from app.schemas.common import ErrorResponse
 from app.schemas.editorial import ChangeRequest
+from app.schemas.moderation import PostReportRead, ReportCreate
 from app.schemas.post import PostCreate, PostListParams, PostPage, PostRead, PostUpdate
 from app.schemas.post_engagement import PostEngagementRead
-from app.schemas.moderation import PostReportRead, ReportCreate
 from app.schemas.post_revision import PostRevisionRead
 from app.schemas.search import ArticleCardPage
-from app.services import editorial_service, post_engagement_service, post_service, search_service
+from app.services import (
+    editorial_service,
+    post_engagement_service,
+    post_service,
+    search_service,
+)
 from app.services.exceptions import ServiceError
+from app.services.permissions import require_permission
 
 router = APIRouter()
 
@@ -94,6 +98,7 @@ def create_post(
         post = post_service.create_draft(session, author, payload)
     except ServiceError as exc:
         _raise_service_error(exc)
+    return PostRead.model_validate(post)
 
 
 @router.get(
@@ -186,14 +191,13 @@ def report_post(
     except ServiceError as exc:
         _raise_service_error(exc)
     return PostReportRead.model_validate(report)
-    return PostRead.model_validate(post)
 
 
 @router.get(
     "/mine", response_model=PostPage, summary="List my articles", responses=_ERRORS
 )
 def list_my_posts(
-    author: AuthorUser,
+    author: CurrentUser,
     session: DatabaseSession,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -213,7 +217,7 @@ def list_my_posts(
     responses=_ERRORS,
 )
 def read_my_post(
-    post_id: UUID, author: AuthorUser, session: DatabaseSession
+    post_id: UUID, author: CurrentUser, session: DatabaseSession
 ) -> PostRead:
     """Return one article owned by the caller, including drafts and archived articles."""
 
@@ -231,7 +235,7 @@ def read_my_post(
     responses=_ERRORS,
 )
 def list_all_posts(
-    _admin: AdminUser,
+    actor: CurrentUser,
     session: DatabaseSession,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -241,8 +245,12 @@ def list_all_posts(
     published_from: datetime | None = None,
     published_to: datetime | None = None,
 ) -> PostPage:
-    """Return drafts, published articles, and archived articles for an administrator."""
+    """Return all articles for users granted content-moderation access."""
 
+    try:
+        require_permission(session, actor, "posts.moderate")
+    except ServiceError as exc:
+        _raise_service_error(exc)
     params = PostListParams(
         page=page,
         page_size=page_size,

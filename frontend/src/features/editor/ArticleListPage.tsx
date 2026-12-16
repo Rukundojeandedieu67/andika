@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/hooks/useAuth"
+import { useContentPermissions } from "@/hooks/useContentPermissions"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { Badge } from "@/components/ui/Badge"
 import { EmptyState } from "@/components/ui/EmptyState"
@@ -15,24 +16,23 @@ import type { PostStatus } from "@/types/api"
 export function ArticleListPage() {
   usePageTitle("My articles")
   const { user } = useAuth()
+  const permissions = useContentPermissions()
   const [params, setParams] = useSearchParams()
   const page = Number(params.get("page") || 1)
   const search = params.get("q") || ""
   const status = (params.get("status") || "") as PostStatus | ""
-  const canWrite = Boolean(user && (user.role === "author" || user.role === "administrator"))
+  const canView = Boolean(user && permissions.can("posts.view"))
+  const canCreate = Boolean(user && permissions.can("posts.create"))
   const listed = useQuery({
     queryKey: ["mine", page, search],
     queryFn: () => listMine({ page, page_size: 20, search: search || undefined }),
-    enabled: canWrite && !status,
+    enabled: canView && !status,
   })
   const filtered = useQuery({
     queryKey: ["mine", "filtered", search, status],
     queryFn: () => collectMine(search || undefined),
-    enabled: canWrite && Boolean(status),
+    enabled: canView && Boolean(status),
   })
-  if (user && !canWrite) {
-    return <EmptyState title="Author or administrator required" body="The article list is available to authors and administrators. Ask an administrator about author access." />
-  }
   const items = status
     ? (filtered.data?.items ?? []).filter((item) => item.status === status)
     : (listed.data?.items ?? [])
@@ -50,7 +50,7 @@ export function ArticleListPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-4xl">Articles</h2>
-        <Link to="/workspace/articles/new" className="rounded-full bg-brand px-4 py-2 text-paper-raised">New article</Link>
+        {canCreate ? <Link to="/workspace/articles/new" className="rounded-full bg-brand px-4 py-2 text-paper-raised">New article</Link> : null}
       </div>
       <p className="mt-2 text-sm text-ink-soft">Ordered by last update. The API does not accept a status or sort parameter, so a status filter is applied after the matching pages are loaded.</p>
       <div className="mt-4 flex flex-wrap gap-2">

@@ -116,6 +116,7 @@ describe("author desk helpers", () => {
       draft: 2,
       published: 1,
       archived: 0,
+      hidden: 0,
     })
     expect(statusTone("published")).toBe("brand")
     expect(statusTone("archived")).toBe("accent")

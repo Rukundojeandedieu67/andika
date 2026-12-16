@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router"
 import { useAuth } from "@/hooks/useAuth"
+import { useContentPermissions } from "@/hooks/useContentPermissions"
 
 export function RequireAuth() {
   const { status } = useAuth()
@@ -22,9 +23,31 @@ export function RequireAdmin() {
   const { user, status } = useAuth()
   if (status === "loading") return null
   if (!user) return <Navigate to="/login" replace />
-  if (user.role !== "administrator") {
+  if (user.role !== "administrator" && user.role !== "super_administrator") {
     return <Navigate to="/" replace />
   }
+  return <Outlet />
+}
+
+export function RequireSuperAdmin() {
+  const { user, status } = useAuth()
+  if (status === "loading") return null
+  if (!user) return <Navigate to="/login" replace />
+  if (user.role !== "super_administrator") return <Navigate to="/" replace />
+  return <Outlet />
+}
+
+export function RequireModerator() {
+  const { user, status } = useAuth()
+  const permissions = useContentPermissions()
+  if (status === "loading") return null
+  if (!user) return <Navigate to="/login" replace />
+  if (permissions.isLoading) return null
+  if (
+    !permissions.canModerate("comments.moderate") &&
+    !permissions.canModerate("reports.content_review") &&
+    !permissions.canModerate("posts.moderate")
+  ) return <Navigate to="/" replace />
   return <Outlet />
 }
 

@@ -13,7 +13,14 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    """Create engagement and post-report tables."""
+    """Create engagement, post-report, and post-moderation tables."""
+
+    op.drop_constraint("status", "posts", type_="check")
+    op.create_check_constraint(
+        "status",
+        "posts",
+        "status IN ('draft', 'published', 'archived', 'hidden')",
+    )
 
     op.create_table(
         "post_reactions",
@@ -103,10 +110,68 @@ def upgrade() -> None:
     op.create_index("ix_post_reports_reviewed_by", "post_reports", ["reviewed_by"])
     op.create_index("ix_post_reports_created_at", "post_reports", ["created_at"])
 
+    op.create_table(
+        "post_moderation_logs",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("post_id", sa.Uuid(), nullable=False),
+        sa.Column("moderator_id", sa.Uuid(), nullable=False),
+        sa.Column("action", sa.String(length=16), nullable=False),
+        sa.Column("previous_status", sa.String(length=32), nullable=False),
+        sa.Column("new_status", sa.String(length=32), nullable=False),
+        sa.Column("reason", sa.String(length=500), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.CheckConstraint("action IN ('hide', 'restore')", name="action"),
+        sa.CheckConstraint(
+            "previous_status IN ('draft', 'published', 'archived', 'hidden')",
+            name="previous_status",
+        ),
+        sa.CheckConstraint(
+            "new_status IN ('draft', 'published', 'archived', 'hidden')",
+            name="new_status",
+        ),
+        sa.ForeignKeyConstraint(
+            ["post_id"],
+            ["posts.id"],
+            name="fk_post_moderation_logs_post_id_posts",
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["moderator_id"],
+            ["users.id"],
+            name="fk_post_moderation_logs_moderator_id_users",
+            ondelete="RESTRICT",
+        ),
+        sa.PrimaryKeyConstraint("id", name="pk_post_moderation_logs"),
+    )
+    op.create_index(
+        "ix_post_moderation_logs_post_id", "post_moderation_logs", ["post_id"]
+    )
+    op.create_index(
+        "ix_post_moderation_logs_moderator_id",
+        "post_moderation_logs",
+        ["moderator_id"],
+    )
+    op.create_index(
+        "ix_post_moderation_logs_created_at",
+        "post_moderation_logs",
+        ["created_at"],
+    )
+
 
 def downgrade() -> None:
     """Remove post engagement data."""
 
+    op.drop_index("ix_post_moderation_logs_created_at", table_name="post_moderation_logs")
+    op.drop_index(
+        "ix_post_moderation_logs_moderator_id", table_name="post_moderation_logs"
+    )
+    op.drop_index("ix_post_moderation_logs_post_id", table_name="post_moderation_logs")
+    op.drop_table("post_moderation_logs")
     op.drop_index("ix_post_reports_created_at", table_name="post_reports")
     op.drop_index("ix_post_reports_reviewed_by", table_name="post_reports")
     op.drop_index("ix_post_reports_status", table_name="post_reports")
@@ -116,3 +181,9 @@ def downgrade() -> None:
     op.drop_index("ix_post_reactions_user_id", table_name="post_reactions")
     op.drop_index("ix_post_reactions_post_id", table_name="post_reactions")
     op.drop_table("post_reactions")
+    op.drop_constraint("status", "posts", type_="check")
+    op.create_check_constraint(
+        "status",
+        "posts",
+        "status IN ('draft', 'published', 'archived')",
+    )

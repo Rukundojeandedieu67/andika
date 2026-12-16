@@ -48,7 +48,7 @@ def ensure_super_admin(session: Session, settings: Settings) -> User | None:
             email=normalized_email,
             full_name=settings.super_admin_full_name,
             hashed_password=hash_password(password.get_secret_value()),
-            role=UserRole.ADMIN,
+            role=UserRole.SUPER_ADMIN,
             is_active=True,
             is_verified=True,
         )
@@ -74,8 +74,8 @@ def _promote_to_super_admin(user: User) -> None:
     """Set the privilege and account-status fields without changing credentials."""
 
     changed = False
-    if user.role is not UserRole.ADMIN:
-        user.role = UserRole.ADMIN
+    if user.role is not UserRole.SUPER_ADMIN:
+        user.role = UserRole.SUPER_ADMIN
         changed = True
     if not user.is_active:
         user.is_active = True

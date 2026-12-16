@@ -1,6 +1,7 @@
 import { Link } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/hooks/useAuth"
+import { useContentPermissions } from "@/hooks/useContentPermissions"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { Badge } from "@/components/ui/Badge"
 import { EmptyState } from "@/components/ui/EmptyState"
@@ -16,7 +17,8 @@ import { myPublications } from "@/services/publications"
 export function WorkspaceHome() {
   usePageTitle("Workspace")
   const { user } = useAuth()
-  const canWrite = Boolean(user && (user.role === "author" || user.role === "administrator"))
+  const permissions = useContentPermissions()
+  const canWrite = Boolean(user && permissions.can("posts.create"))
   const articles = useQuery({
     queryKey: ["mine", "overview"],
     queryFn: () => collectMine(),
@@ -68,6 +70,11 @@ export function WorkspaceHome() {
                 label="Archived"
                 value={counts ? formatNumber(counts.archived) : articles.isLoading ? "…" : "—"}
                 hint={counts ? "Archived articles are not public." : articles.data?.complete === false ? "Totals are unavailable for lists over 500 articles." : "Archived total is unavailable."}
+              />
+              <StatCard
+                label="Hidden by moderation"
+                value={counts ? formatNumber(counts.hidden) : articles.isLoading ? "…" : "—"}
+                hint="Hidden articles are only visible to their author and administrators."
               />
               <StatCard
                 label="Recorded views"

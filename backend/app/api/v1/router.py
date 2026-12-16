@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    access_control,
     analytics,
     auth,
     categories,
@@ -26,6 +27,9 @@ api_router.include_router(health.router, prefix="/health", tags=["health"])
 api_router.include_router(system.router, prefix="/system", tags=["system"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
+api_router.include_router(
+    access_control.router, prefix="/access-control", tags=["access-control"]
+)
 api_router.include_router(posts.router, prefix="/posts", tags=["posts"])
 api_router.include_router(comments.router, tags=["comments"])
 api_router.include_router(moderation.router, prefix="/moderation", tags=["moderation"])
