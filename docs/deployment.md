@@ -222,6 +222,9 @@ allow-list. Do not broaden CORS to `*` to work around a cookie or origin error.
   keep `REFRESH_COOKIE_SAMESITE=none` for cross-site production hosting.
 - **Vercel deep links return 404:** confirm `frontend/vercel.json` is deployed
   and Vercel's Root Directory is `frontend`.
+- **Vercel reports `vite: command not found`:** set the project's Root
+  Directory to `frontend` so Vercel installs from its lockfile and applies
+  `frontend/vercel.json`.
 - **Email is not delivered:** configure SMTP for both Render services. The
   notification worker must be running to process queued email.
 
