@@ -40,6 +40,7 @@ _ERRORS = {
     status.HTTP_403_FORBIDDEN: {"model": ErrorResponse},
     status.HTTP_404_NOT_FOUND: {"model": ErrorResponse},
     status.HTTP_409_CONFLICT: {"model": ErrorResponse},
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": ErrorResponse},
 }
 
 
@@ -471,6 +472,27 @@ def request_changes(
 
     try:
         post = editorial_service.request_changes(session, post_id, actor, payload.reason)
+    except ServiceError as exc:
+        _raise_service_error(exc)
+    return PostRead.model_validate(post)
+
+
+@router.post(
+    "/{post_id}/reject",
+    response_model=PostRead,
+    summary="Reject a publication article",
+    responses=_ERRORS,
+)
+def reject_post(
+    post_id: UUID,
+    payload: ChangeRequest,
+    actor: VerifiedUser,
+    session: DatabaseSession,
+) -> PostRead:
+    """Reject a submitted article with required feedback for its author."""
+
+    try:
+        post = editorial_service.reject_post(session, post_id, actor, payload.reason)
     except ServiceError as exc:
         _raise_service_error(exc)
     return PostRead.model_validate(post)

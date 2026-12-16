@@ -54,7 +54,7 @@ class Post(Base):
         ),
         CheckConstraint(
             "editorial_status IS NULL OR editorial_status IN "
-            "('draft', 'submitted', 'in_review', 'changes_requested', 'approved', 'published')",
+            "('draft', 'submitted', 'in_review', 'changes_requested', 'rejected', 'approved', 'published')",
             name="editorial_status",
         ),
         Index("ix_posts_status_published_at", "status", "published_at"),

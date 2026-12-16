@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.database.session import get_session_factory
+from app.models.notification import Notification, NotificationType
 from app.models.publication import InvitationStatus, PublicationInvitation
 from app.models.user import User, UserRole
 
@@ -302,6 +303,82 @@ def test_membership_permissions_transfer_and_suspension(client: TestClient) -> N
         headers=_auth(author_token),
     )
     assert author_logs.status_code == 403
+
+
+def test_editorial_rejection_records_feedback_and_allows_resubmission(
+    client: TestClient,
+) -> None:
+    owner = _verified_reader(client, "RejectOwner", "reject.owner@example.com")
+    author = _verified_reader(client, "RejectAuthor", "reject.author@example.com")
+    publication = _create_publication(client, owner, slug="rejection-desk")
+    publication_id = str(publication["id"])
+    _invite(client, owner, publication_id, "reject.author@example.com", "author")
+    invitation_token = _token_for(client, "reject.author@example.com")
+    assert _accept(client, author, invitation_token).status_code == 200
+
+    draft = client.post(
+        "/api/v1/posts",
+        headers=_auth(author),
+        json={
+            "title": "Article for editorial rejection",
+            "content": "A complete draft submitted for review.",
+            "publication_id": publication_id,
+        },
+    )
+    assert draft.status_code == 201, draft.text
+    post_id = str(draft.json()["id"])
+    submitted = client.post(f"/api/v1/posts/{post_id}/submit", headers=_auth(author))
+    assert submitted.status_code == 200, submitted.text
+
+    unauthorized = client.post(
+        f"/api/v1/posts/{post_id}/reject",
+        headers=_auth(author),
+        json={"reason": "The author cannot reject their own article."},
+    )
+    assert unauthorized.status_code == 403
+
+    blank_reason = client.post(
+        f"/api/v1/posts/{post_id}/reject",
+        headers=_auth(owner),
+        json={"reason": "   "},
+    )
+    assert blank_reason.status_code == 422
+
+    rejected = client.post(
+        f"/api/v1/posts/{post_id}/reject",
+        headers=_auth(owner),
+        json={"reason": "  Please provide citations for the factual claims.  "},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["editorial_status"] == "rejected"
+
+    history = client.get(
+        f"/api/v1/publications/{publication_id}/editorial/posts/{post_id}",
+        headers=_auth(author),
+    )
+    assert history.status_code == 200, history.text
+    rejection = next(event for event in history.json()["events"] if event["action"] == "reject")
+    assert rejection["reason"] == "Please provide citations for the factual claims."
+    database = get_session_factory()()
+    try:
+        author_user = database.scalar(
+            select(User).where(User.email == "reject.author@example.com")
+        )
+        assert author_user is not None
+        notification = database.scalar(
+            select(Notification).where(
+                Notification.recipient_id == author_user.id,
+                Notification.type == NotificationType.ARTICLE_REJECTED,
+            )
+        )
+        assert notification is not None
+        assert "Please provide citations" in notification.message
+    finally:
+        database.close()
+
+    resubmitted = client.post(f"/api/v1/posts/{post_id}/submit", headers=_auth(author))
+    assert resubmitted.status_code == 200, resubmitted.text
+    assert resubmitted.json()["editorial_status"] == "submitted"
 
 
 def test_invitations_are_single_use_and_do_not_grant_platform_power(client: TestClient) -> None:

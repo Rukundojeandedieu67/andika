@@ -23,8 +23,13 @@ from app.services.publication_access import (
     require_publication,
 )
 
-_SUBMIT_FROM = {EditorialStatus.DRAFT, EditorialStatus.CHANGES_REQUESTED}
+_SUBMIT_FROM = {
+    EditorialStatus.DRAFT,
+    EditorialStatus.CHANGES_REQUESTED,
+    EditorialStatus.REJECTED,
+}
 _CHANGES_FROM = {EditorialStatus.SUBMITTED, EditorialStatus.IN_REVIEW}
+_REJECT_FROM = {EditorialStatus.SUBMITTED, EditorialStatus.IN_REVIEW}
 _APPROVE_FROM = {EditorialStatus.SUBMITTED, EditorialStatus.IN_REVIEW}
 
 
@@ -116,6 +121,19 @@ def request_changes(
         EditorialStatus.CHANGES_REQUESTED,
         reason=cleaned,
     )
+    return post
+
+
+def reject_post(session: Session, post_id: uuid.UUID, actor: User, reason: str) -> Post:
+    """Reject a submitted article with an explanation and a permanent audit event."""
+
+    cleaned = " ".join(reason.split())
+    if cleaned == "":
+        raise ServiceError("Explain why this article is being rejected.", 422)
+    post, _publication = _editor_post(session, post_id, actor)
+    if post.editorial_status not in _REJECT_FROM:
+        raise ConflictError("That editorial transition is not allowed.")
+    _move(session, post, actor, "reject", EditorialStatus.REJECTED, reason=cleaned)
     return post
 
 

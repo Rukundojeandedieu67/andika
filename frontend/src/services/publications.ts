@@ -23,9 +23,19 @@ export async function publicationBySlug(slug: string) {
   return data
 }
 
-export async function publicationPosts(slug: string, page = 1) {
+export async function publicationPosts(
+  slug: string,
+  page = 1,
+  filters: { search?: string; category?: string; tag?: string } = {},
+) {
   const { data } = await api.get<Page<PostRead>>(`/publications/${slug}/posts`, {
-    params: { page, page_size: 12 },
+    params: {
+      page,
+      page_size: 12,
+      search: filters.search || undefined,
+      category: filters.category || undefined,
+      tag: filters.tag || undefined,
+    },
   })
   return data
 }

@@ -7,7 +7,11 @@ export function isPublicationEditor(role: MembershipRole | undefined) {
 }
 
 export function canSubmitOwnArticle(isAuthor: boolean, editorial: EditorialStatus | null) {
-  return isAuthor && (editorial === "draft" || editorial === "changes_requested")
+  return isAuthor && (
+    editorial === "draft" ||
+    editorial === "changes_requested" ||
+    editorial === "rejected"
+  )
 }
 
 export function canStartReview(role: MembershipRole | undefined, editorial: EditorialStatus | null) {

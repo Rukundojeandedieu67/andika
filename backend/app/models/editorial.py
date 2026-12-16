@@ -25,6 +25,7 @@ class EditorialStatus(str, enum.Enum):
     SUBMITTED = "submitted"
     IN_REVIEW = "in_review"
     CHANGES_REQUESTED = "changes_requested"
+    REJECTED = "rejected"
     APPROVED = "approved"
     PUBLISHED = "published"
 
@@ -36,12 +37,12 @@ class EditorialEvent(Base):
     __table_args__ = (
         CheckConstraint(
             "from_status IS NULL OR from_status IN "
-            "('draft', 'submitted', 'in_review', 'changes_requested', 'approved', 'published')",
+            "('draft', 'submitted', 'in_review', 'changes_requested', 'rejected', 'approved', 'published')",
             name="from_status",
         ),
         CheckConstraint(
             "to_status IN "
-            "('draft', 'submitted', 'in_review', 'changes_requested', 'approved', 'published')",
+            "('draft', 'submitted', 'in_review', 'changes_requested', 'rejected', 'approved', 'published')",
             name="to_status",
         ),
         Index("ix_editorial_events_post_id_created_at", "post_id", "created_at"),

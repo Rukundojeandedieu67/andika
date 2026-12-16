@@ -149,6 +149,12 @@ their password. After the account is created, set
 `BOOTSTRAP_SUPER_ADMIN=false` and remove `SUPER_ADMIN_PASSWORD` from the
 deployment environment.
 
+When bootstrap is enabled, startup also ensures the public ANDIKA Journal,
+its ten global categories, and ten unpublished draft topic prompts. Existing
+Journal settings and articles are preserved. The public Journal experience is
+available at `/journal`; draft prompts remain private until they complete the
+publication review workflow.
+
 ## Articles
 
 Public readers can list and open published articles. Drafts, archived articles, and deleted articles are excluded.

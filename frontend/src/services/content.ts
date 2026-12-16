@@ -184,6 +184,11 @@ export async function requestChanges(postId: string, reason: string) {
   return data
 }
 
+export async function rejectPost(postId: string, reason: string) {
+  const { data } = await api.post<PostRead>(`/posts/${postId}/reject`, { reason })
+  return data
+}
+
 export async function approvePost(postId: string) {
   const { data } = await api.post<PostRead>(`/posts/${postId}/approve`)
   return data

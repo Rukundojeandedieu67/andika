@@ -42,6 +42,7 @@ _EVENT_VALUES = (
     "article_submitted_for_review",
     "article_review_started",
     "article_changes_requested",
+    "article_rejected",
     "article_approved",
     "article_published",
     "article_unpublished",
@@ -66,6 +67,7 @@ class NotificationType(str, enum.Enum):
     ARTICLE_SUBMITTED_FOR_REVIEW = "article_submitted_for_review"
     ARTICLE_REVIEW_STARTED = "article_review_started"
     ARTICLE_CHANGES_REQUESTED = "article_changes_requested"
+    ARTICLE_REJECTED = "article_rejected"
     ARTICLE_APPROVED = "article_approved"
     ARTICLE_PUBLISHED = "article_published"
     ARTICLE_UNPUBLISHED = "article_unpublished"

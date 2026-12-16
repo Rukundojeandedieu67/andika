@@ -54,6 +54,7 @@ import { AccessControlPage } from "@/features/administration/AccessControlPage"
 import { MyCommentsPage } from "@/features/comments/MyCommentsPage"
 import { ChatPage } from "@/features/chat/ChatPage"
 import { ModerationIndex } from "@/features/administration/ModerationIndex"
+import { JournalPage } from "@/features/journal/JournalPage"
 
 export const router = createBrowserRouter([
   {
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "journal", element: <JournalPage /> },
       { path: "articles", element: <ArticlesPage /> },
       { path: "articles/:slug", element: <ArticlePage /> },
       { path: "discover/:feed", element: <DiscoverPage /> },

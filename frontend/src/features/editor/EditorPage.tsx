@@ -30,6 +30,7 @@ import {
   deletePost,
   listRevisions,
   publishPost,
+  rejectPost,
   readMine,
   requestChanges,
   startReview,
@@ -386,8 +387,9 @@ export function EditorPage() {
             {canStartReview(publicationRole, post.editorial_status) ? <Button type="button" onClick={() => act(() => startReview(post.id), "Review started.", "Start review of this submission?")}>Start review</Button> : null}
             {canDecideReview(publicationRole, post.editorial_status) ? (
               <>
-                <Input className="max-w-sm" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for changes" aria-label="Reason for changes" />
+                <Input className="max-w-sm" maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Feedback for the author (required)" aria-label="Feedback for the author" />
                 <Button type="button" variant="secondary" onClick={() => act(() => requestChanges(post.id, reason), "Changes requested.", "Send this change request to the author?")}>Request changes</Button>
+                <Button type="button" variant="danger" onClick={() => act(() => rejectPost(post.id, reason), "Article rejected.", "Reject this article and send the author your feedback?")}>Reject</Button>
                 <Button type="button" onClick={() => act(() => approvePost(post.id), "Approved.", "Approve this article for publication?")}>Approve</Button>
               </>
             ) : null}

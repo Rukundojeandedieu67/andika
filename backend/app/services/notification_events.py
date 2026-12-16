@@ -143,6 +143,10 @@ def editorial_event(
             NotificationType.ARTICLE_CHANGES_REQUESTED,
             _changes_message(title, reason),
         ),
+        "reject": (
+            NotificationType.ARTICLE_REJECTED,
+            f"{title} was rejected. Feedback: {_short(reason or '')}",
+        ),
         "approve": (NotificationType.ARTICLE_APPROVED, f"{title} was approved."),
         "publish": (NotificationType.ARTICLE_PUBLISHED, f"{title} was published."),
         "unpublish": (NotificationType.ARTICLE_UNPUBLISHED, f"{title} was unpublished."),

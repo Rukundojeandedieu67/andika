@@ -16,6 +16,7 @@ export function AppFooter() {
         </div>
         <div className="grid gap-2 text-sm">
           <p className="text-xs tracking-[0.16em] text-white/50 uppercase">Explore</p>
+          <Link to="/journal">ANDIKA Journal</Link>
           <Link to="/articles">Articles</Link>
           <Link to="/publications">Publications</Link>
           <Link to="/categories">Categories</Link>
