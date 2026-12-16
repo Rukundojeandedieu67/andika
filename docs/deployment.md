@@ -38,12 +38,24 @@ npm run dev
 The Vite development server proxies `/api` to `http://127.0.0.1:8000`. Keep
 `VITE_API_BASE_URL=/api/v1` locally so the refresh cookie stays same-site.
 
+The local templates are [`backend/.env.example`](../backend/.env.example) and
+[`frontend/.env.example`](../frontend/.env.example). They are safe to commit;
+the generated `.env` files are ignored by Git.
+
 ## Environment variables
 
 ### Render API and worker
 
 Configure these values in the Render `andika-production` environment group (the
 Blueprint uses `sync: false` to request dashboard values where applicable):
+
+Use [`backend/.env.production.example`](../backend/.env.production.example) as
+a fill-in reference for Render. Replace the `replace-me` values with your
+project's actual connection details and secrets in Render's dashboard, except
+`JWT_SECRET_KEY` when using the Blueprint; do not commit a completed file. The
+Blueprint generates that key for you.
+If you deploy without the Blueprint, generate a random secret of at least 32
+characters for that setting.
 
 | Variable | Required value |
 | --- | --- |
@@ -71,6 +83,9 @@ existing explicit "delivery not configured" behavior.
 
 Set this build environment variable for Production and any Preview deployment
 that should use the API:
+
+The [`frontend/.env.production.example`](../frontend/.env.production.example)
+file shows the expected format. Set the value in Vercel, not in source control.
 
 ```text
 VITE_API_BASE_URL=https://andika-api.onrender.com/api/v1
