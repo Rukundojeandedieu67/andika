@@ -1,9 +1,8 @@
 """Configuration validation tests."""
 
 import pytest
-from pydantic import ValidationError
-
 from app.core.config import DEFAULT_DATABASE_URL, Settings
+from pydantic import ValidationError
 
 
 def test_development_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -200,6 +199,27 @@ def test_production_accepts_explicit_configuration() -> None:
     assert settings.auth_provider == "supabase_hybrid"
     assert settings.migration_database_url != settings.database_url
     assert settings.refresh_cookie_samesite == "none"
+
+
+def test_production_accepts_database_url_as_migration_fallback() -> None:
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        auth_provider="supabase_hybrid",
+        debug=False,
+        jwt_secret_key="a" * 48,
+        database_url="postgresql+psycopg://andika_app:s3cure-pass@db.internal:5432/andika",
+        cors_origins=["https://andika.example"],
+        allowed_hosts=["andika-api.onrender.com"],
+        storage_provider="supabase",
+        supabase_url="https://project.supabase.co",
+        supabase_anon_key="a" * 40,
+        supabase_service_role_key="s" * 48,
+        supabase_storage_bucket="media",
+        refresh_cookie_samesite="none",
+    )
+
+    assert settings.migration_database_url is None
 
 
 def test_notification_worker_requires_its_own_production_database_url() -> None:

@@ -9,8 +9,8 @@ Configuration comes from `backend/.env` and process environment variables. [`.en
 | `ENVIRONMENT` | `development` | `development`, `test`, or `production` |
 | `DEBUG` | `false` | SQL logging and debug output; must be false in production |
 | `AUTH_PROVIDER` | `legacy` | `legacy` or `supabase_hybrid`; production uses Supabase Auth with next-sign-in migration for legacy users |
-| `DATABASE_URL` | local PostgreSQL URL | Runtime PostgreSQL URL; use a non-owner role in production |
-| `MIGRATION_DATABASE_URL` | unset | Separate PostgreSQL migration role; required in production and used by Alembic |
+| `DATABASE_URL` | local PostgreSQL URL | Runtime PostgreSQL URL; Alembic also uses it when `MIGRATION_DATABASE_URL` is unset, so it then needs DDL privileges |
+| `MIGRATION_DATABASE_URL` | unset | Optional separate PostgreSQL migration role used by Alembic when set |
 | `JWT_SECRET_KEY` | development placeholder | HMAC signing secret; 32+ chars in production |
 | `JWT_ALGORITHM` | `HS256` | HS256, HS384, or HS512 |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | 1–60 |
@@ -48,7 +48,7 @@ Supabase Auth uses `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_RO
 
 Add `${PUBLIC_APP_URL}/verify-email` and `${PUBLIC_APP_URL}/reset-password` to the Supabase Auth redirect allowlist. Supabase Auth sends confirmation and password-recovery links to these frontend routes.
 
-Production uses distinct database users for the API runtime (`DATABASE_URL`) and migrations (`MIGRATION_DATABASE_URL`). The notification worker uses `WORKER_DATABASE_URL` and a dedicated `andika_notification_worker` login with `BYPASSRLS`, granted only `SELECT` and `UPDATE` on `public.notification_deliveries`; do not give that role general schema or table access. Set it only in the worker's environment group.
+Alembic uses `MIGRATION_DATABASE_URL` when set; otherwise it falls back to `DATABASE_URL` and logs a warning. In fallback mode, the API's database role must be able to apply schema changes, which grants the running API more privilege. Prefer a separate migration role for production isolation. The notification worker uses `WORKER_DATABASE_URL` and a dedicated `andika_notification_worker` login with `BYPASSRLS`, granted only `SELECT` and `UPDATE` on `public.notification_deliveries`; do not give that role general schema or table access. Set it only in the worker's environment group.
 
 Provision the login before the first migration. After Alembic creates `notification_deliveries`, grant only the needed table access. Replace the password locally and never commit it:
 

@@ -497,20 +497,23 @@ class Settings(BaseSettings):
 
         if self.auth_provider != "supabase_hybrid":
             raise ValueError("Production requires AUTH_PROVIDER=supabase_hybrid.")
-        if self.migration_database_url is None:
-            raise ValueError(
-                "Production requires MIGRATION_DATABASE_URL for the migration role."
+        if self.migration_database_url is not None:
+            if self.migration_database_url == self.database_url:
+                raise ValueError(
+                    "MIGRATION_DATABASE_URL must use a separate migration role."
+                )
+            runtime_user = unquote(urlparse(self.database_url).username or "")
+            migration_user = unquote(
+                urlparse(self.migration_database_url).username or ""
             )
-        if self.migration_database_url == self.database_url:
-            raise ValueError(
-                "MIGRATION_DATABASE_URL must use a separate migration role."
-            )
-        runtime_user = unquote(urlparse(self.database_url).username or "")
-        migration_user = unquote(urlparse(self.migration_database_url).username or "")
-        if not runtime_user or not migration_user or runtime_user == migration_user:
-            raise ValueError(
-                "MIGRATION_DATABASE_URL must use a distinct database role."
-            )
+            if (
+                not runtime_user
+                or not migration_user
+                or runtime_user == migration_user
+            ):
+                raise ValueError(
+                    "MIGRATION_DATABASE_URL must use a distinct database role."
+                )
 
         secret = self.jwt_secret_key.strip()
         if len(secret) < 32 or _is_placeholder_secret(secret):
@@ -541,13 +544,14 @@ class Settings(BaseSettings):
         password = unquote(parsed.password) if parsed.password is not None else ""
         if password.strip().lower() in _WEAK_DATABASE_PASSWORDS:
             raise ValueError("Production DATABASE_URL must use a non-default password.")
-        migration_password = unquote(
-            urlparse(self.migration_database_url).password or ""
-        )
-        if migration_password.strip().lower() in _WEAK_DATABASE_PASSWORDS:
-            raise ValueError(
-                "Production MIGRATION_DATABASE_URL must use a non-default password."
+        if self.migration_database_url is not None:
+            migration_password = unquote(
+                urlparse(self.migration_database_url).password or ""
             )
+            if migration_password.strip().lower() in _WEAK_DATABASE_PASSWORDS:
+                raise ValueError(
+                    "Production MIGRATION_DATABASE_URL must use a non-default password."
+                )
         return self
 
     @property

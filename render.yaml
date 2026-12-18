@@ -30,8 +30,6 @@ envVarGroups:
         value: "false"
       - key: DATABASE_URL
         sync: false
-      - key: MIGRATION_DATABASE_URL
-        sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: AUTH_PROVIDER
