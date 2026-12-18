@@ -17,7 +17,7 @@ Create a migration after changing models:
 .\.venv\Scripts\alembic.exe revision --autogenerate -m "describe change"
 ```
 
-Review generated SQL and commit migration plus model changes. Startup does not migrate or create tables. The Render Blueprint runs `alembic upgrade head` as a pre-deploy command.
+Review generated SQL and commit migration plus model changes. API startup does not migrate or create tables. The Render Blueprint runs `alembic upgrade head` once in a Docker pre-deploy command; this applies all pending revisions before the API is released and avoids concurrent migration attempts from scaled API replicas.
 
 ## Main tables
 

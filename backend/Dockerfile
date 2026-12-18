@@ -22,5 +22,6 @@ USER app
 
 EXPOSE 10000
 
-# Render's Docker Command must be empty for the API service to use this CMD.
-CMD ["sh", "-c", "alembic upgrade head || { echo 'ERROR: Database migrations failed; refusing to start API.' >&2; exit 1; }; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers ${WEB_CONCURRENCY:-2}"]
+# Render applies Alembic migrations once in its Docker pre-deploy command.
+# Keep API startup migration-free so replicas cannot race each other.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers ${WEB_CONCURRENCY:-2}"]

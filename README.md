@@ -115,12 +115,12 @@ environment variables in Render:
   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and
   `SUPABASE_STORAGE_BUCKET`
 
-The container runs `alembic upgrade head` before Uvicorn. A migration failure
-is logged and stops the container instead of starting the API. Leave Render's
-API service **Docker Command** field empty so it uses the Dockerfile `CMD`.
-The existing Render Pre-Deploy Command is `alembic upgrade head`; prefer that
-one-off migration step if the service will ever run multiple instances, rather
-than having every instance apply migrations at startup.
+Render runs `alembic upgrade head` once as a pre-deploy command in the built
+Docker image. It applies every pending migration before releasing the API, and
+a migration failure blocks the release. The API container then starts Uvicorn
+without running migrations again, preventing scaled replicas from racing.
+Leave Render's API service **Docker Command** field empty so it uses the
+Dockerfile `CMD`.
 
 The search migration uses PostgreSQL's `pg_trgm` extension for fuzzy-search
 indexes. Enable `pg_trgm` in Supabase to ensure those indexes are created. The
