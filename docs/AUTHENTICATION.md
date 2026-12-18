@@ -2,7 +2,7 @@
 
 ## Account lifecycle
 
-Registration requires a valid email, username, and password. It creates a reader account and sends an optional verification message when SMTP is configured. Email verification is not required to use account features. Public registration cannot create author or administrator accounts.
+Registration requires a valid email, username, and password. With `AUTH_PROVIDER=supabase_hybrid`, Supabase Auth stores credentials and sends verification mail; the ANDIKA profile stores the Supabase identity ID and remains a reader. Public registration cannot create author or administrator accounts.
 
 Passwords:
 
@@ -13,21 +13,23 @@ Passwords:
 - cannot have surrounding whitespace;
 - are stored as Argon2id hashes.
 
-Email verification, password reset, and refresh tokens use high-entropy opaque values in JSON or URL fragments. The database stores SHA-256 hashes for opaque tokens rather than raw values.
+Legacy email-verification, password-reset, and refresh tokens use high-entropy opaque values; the database stores SHA-256 hashes rather than raw values. In hybrid mode, Supabase manages provider verification and recovery tokens.
 
 See [the authentication flow diagram](diagrams/authentication-flow.md).
 
 ## Access tokens
 
-Access JWTs use the configured `JWT_ALGORITHM` (default HS256) and expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (default 15). Claims include `sub`, `sid`, `type`, `iat`, and `exp`. Every protected request reloads the user and auth session and rejects revoked or expired sessions.
+Legacy access JWTs use the configured `JWT_ALGORITHM` (default HS256) and expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (default 15). Claims include `sub`, `sid`, `type`, `iat`, and `exp`; each protected request reloads the user and live refresh session.
+
+In hybrid mode, Supabase asymmetric JWTs are verified against the project JWKS, issuer, audience, role, and UUID subject. FastAPI maps the verified Supabase subject to the authoritative ANDIKA profile and checks account status and application roles. Legacy users are linked only after their existing password verifies; matching email addresses alone are never used to link accounts.
 
 Send the access token in `Authorization: Bearer <token>`. Do not place it in URLs or refresh cookies.
 
 ## Refresh sessions
 
-The refresh token is an opaque, high-entropy value stored as a hash. The browser stores it in `andika_refresh_token`, an HttpOnly cookie scoped to `/api/v1/auth`. It is Secure in production and SameSite is strict locally or none across the Vercel/Render origin boundary. Token lifetime is `REFRESH_TOKEN_EXPIRE_DAYS`.
+Legacy refresh tokens are opaque, high-entropy values stored as hashes. In hybrid mode Supabase rotates refresh tokens. Both use `andika_refresh_token`, an HttpOnly cookie scoped to `/api/v1/auth`. It is Secure in production and SameSite is strict locally or none across the Vercel/Render origin boundary.
 
-Refresh rotates the token. Presenting an already-used refresh token revokes the session family. Logout revokes the caller's family and clears the cookie.
+Legacy refresh rotates the token; presenting an already-used value revokes the session family. Hybrid refresh delegates rotation and logout to Supabase. Logout clears the cookie.
 
 The API may accept refresh tokens in an optional JSON body for non-browser clients. Browser cookie origin/CSRF checks apply to cookie refresh and only configured CORS origins are allowed.
 

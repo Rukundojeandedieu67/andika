@@ -36,7 +36,7 @@ def run_migrations_offline() -> None:
     """Emit SQL without opening a database connection."""
 
     context.configure(
-        url=settings.database_url,
+        url=settings.migration_database_url or settings.database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -50,11 +50,12 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     """Run migrations against the configured PostgreSQL database."""
 
+    migration_url = settings.migration_database_url or settings.database_url
     connect_args: dict[str, object] = {"connect_timeout": 3}
-    if urlparse(settings.database_url).port == 6543:
+    if urlparse(migration_url).port == 6543:
         connect_args["prepare_threshold"] = None
     connectable = create_engine(
-        settings.database_url,
+        migration_url,
         poolclass=pool.NullPool,
         connect_args=connect_args,
     )

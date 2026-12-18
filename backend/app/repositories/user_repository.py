@@ -22,6 +22,11 @@ class UserRepository:
     def get_by_email(self, email: str) -> User | None:
         return self.session.scalar(select(User).where(User.email == email.casefold()))
 
+    def get_by_supabase_auth_id(self, auth_id: uuid.UUID) -> User | None:
+        return self.session.scalar(
+            select(User).where(User.supabase_auth_id == auth_id)
+        )
+
     def get_by_username_key(self, username: str) -> User | None:
         return self.session.scalar(
             select(User).where(User.username_key == username.casefold())

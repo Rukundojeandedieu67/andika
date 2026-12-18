@@ -94,7 +94,7 @@ export function RegisterPage() {
     return (
       <AuthShell title="Check your email">
         <p>The account is a reader. Author and administrator roles cannot be chosen during registration.</p>
-        <p className="mt-3 text-sm text-ink-soft">If email delivery is not configured, the API records that without claiming a message was sent. In development the message is written on the server.</p>
+        <p className="mt-3 text-sm text-ink-soft">Follow the verification link from the configured authentication provider. If it does not arrive, request another from the verification page.</p>
         <Link to="/login" className="mt-4 inline-block text-brand">Sign in</Link>
       </AuthShell>
     )
@@ -138,7 +138,12 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
-  const token = hashParam("token") || ""
+  const token =
+    hashParam("access_token") ||
+    hashParam("token_hash") ||
+    new URLSearchParams(window.location.search).get("token_hash")?.trim() ||
+    hashParam("token") ||
+    ""
   const [password, setPassword] = useState("")
   const [message, setMessage] = useState("")
   async function submit(event: FormEvent) {
@@ -173,7 +178,11 @@ export function VerifyEmailPage() {
   const [email, setEmail] = useState("")
   async function verify(event: FormEvent) {
     event.preventDefault()
-    const token = hashParam("token")
+    const token =
+      hashParam("access_token") ||
+      hashParam("token_hash") ||
+      new URLSearchParams(window.location.search).get("token_hash")?.trim() ||
+      hashParam("token")
     if (!token) {
       toast.error("The verification link is missing its token.")
       return

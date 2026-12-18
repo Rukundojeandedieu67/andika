@@ -129,6 +129,9 @@ def test_invalid_database_url_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(environment="development", database_url="sqlite:///andika.db")
 
+    with pytest.raises(ValidationError, match="ALLOWED_HOSTS"):
+        Settings(_env_file=None, allowed_hosts=42)  # type: ignore[arg-type]
+
 
 @pytest.mark.parametrize(
     "overrides",
@@ -144,18 +147,26 @@ def test_invalid_database_url_is_rejected() -> None:
                 "postgresql+psycopg://andika_app:password@db.internal:5432/andika"
             )
         },
+        {
+            "migration_database_url": (
+                "postgresql+psycopg://andika_app:other-pass@db.internal:5432/andika"
+            )
+        },
     ],
 )
 def test_production_rejects_unsafe_configuration(overrides: dict[str, object]) -> None:
     values: dict[str, object] = {
         "environment": "production",
+        "auth_provider": "supabase_hybrid",
         "debug": False,
         "jwt_secret_key": "a" * 48,
         "database_url": "postgresql+psycopg://andika_app:s3cure-pass@db.internal:5432/andika",
+        "migration_database_url": "postgresql+psycopg://andika_migrator:separate-pass@db.internal:5432/andika",
         "cors_origins": ["https://andika.example"],
         "allowed_hosts": ["andika-api.onrender.com"],
         "storage_provider": "supabase",
         "supabase_url": "https://project.supabase.co",
+        "supabase_anon_key": "a" * 40,
         "supabase_service_role_key": "s" * 48,
         "supabase_storage_bucket": "media",
     }
@@ -168,13 +179,16 @@ def test_production_rejects_unsafe_configuration(overrides: dict[str, object]) -
 def test_production_accepts_explicit_configuration() -> None:
     settings = Settings(
         environment="production",
+        auth_provider="supabase_hybrid",
         debug=False,
         jwt_secret_key="a" * 48,
         database_url="postgresql+psycopg://andika_app:s3cure-pass@db.internal:5432/andika",
+        migration_database_url="postgresql+psycopg://andika_migrator:separate-pass@db.internal:5432/andika",
         cors_origins=["https://andika.example"],
         allowed_hosts=["andika-api.onrender.com"],
         storage_provider="supabase",
         supabase_url="https://project.supabase.co",
+        supabase_anon_key="a" * 40,
         supabase_service_role_key="s" * 48,
         supabase_storage_bucket="media",
         refresh_cookie_samesite="none",
@@ -183,7 +197,34 @@ def test_production_accepts_explicit_configuration() -> None:
     assert settings.is_production is True
     assert settings.database_url.startswith("postgresql+psycopg://")
     assert settings.storage_provider == "supabase"
+    assert settings.auth_provider == "supabase_hybrid"
+    assert settings.migration_database_url != settings.database_url
     assert settings.refresh_cookie_samesite == "none"
+
+
+def test_notification_worker_requires_its_own_production_database_url() -> None:
+    worker_url = (
+        "postgresql+psycopg://andika_notification_worker:worker-pass"
+        "@db.internal:5432/andika"
+    )
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        process_role="notification_worker",
+        database_url=DEFAULT_DATABASE_URL,
+        worker_database_url=worker_url,
+    )
+
+    assert settings.process_role == "notification_worker"
+    assert settings.worker_database_url == worker_url
+
+    with pytest.raises(ValidationError, match="WORKER_DATABASE_URL"):
+        Settings(
+            _env_file=None,
+            environment="production",
+            process_role="notification_worker",
+            database_url=DEFAULT_DATABASE_URL,
+        )
 
 
 def test_supabase_storage_requires_credentials_and_private_delivery() -> None:

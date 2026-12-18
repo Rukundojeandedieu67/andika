@@ -19,7 +19,7 @@ services:
     dockerContext: ./backend
     dockerCommand: python -m app.workers.notification_worker
     envVars:
-      - fromGroup: andika-production
+      - fromGroup: andika-notification-worker
 
 envVarGroups:
   - name: andika-production
@@ -30,13 +30,19 @@ envVarGroups:
         value: "false"
       - key: DATABASE_URL
         sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
+      - key: AUTH_PROVIDER
+        value: supabase_hybrid
       - key: STORAGE_PROVIDER
         value: supabase
       - key: MEDIA_DELIVERY
         value: private
       - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
@@ -50,3 +56,27 @@ envVarGroups:
         value: andika-api.onrender.com
       - key: REFRESH_COOKIE_SAMESITE
         value: none
+  - name: andika-notification-worker
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PROCESS_ROLE
+        value: notification_worker
+      - key: DEBUG
+        value: "false"
+      - key: WORKER_DATABASE_URL
+        sync: false
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+      - key: SMTP_USE_TLS
+        value: "true"

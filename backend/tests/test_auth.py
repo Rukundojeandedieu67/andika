@@ -9,8 +9,14 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from app.core.dependencies import get_current_admin, get_current_author
-from app.core.security import create_access_token, hash_opaque_token
+from app.core.security import (
+    InvalidTokenError,
+    create_access_token,
+    hash_opaque_token,
+    verify_password,
+)
 from app.database.session import get_session_factory
 from app.main import app
 from app.models.auth_session import AuthSession
@@ -75,6 +81,70 @@ def _auth(access_token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {access_token}"}
 
 
+class FakeSupabaseAuthClient:
+    def __init__(self, auth_id: uuid.UUID) -> None:
+        self.auth_id = auth_id
+        self.created_users: list[dict[str, object]] = []
+        self.signed_out: list[str] = []
+        self.recovery_requests: list[str] = []
+        self.recovery_verifications: list[str] = []
+        self.email_verifications: list[str] = []
+        self.password_updates: list[str] = []
+
+    def sign_up(self, **_kwargs: object) -> dict[str, object]:
+        return {"id": str(self.auth_id)}
+
+    def create_user(self, **kwargs: object) -> dict[str, object]:
+        self.created_users.append(kwargs)
+        return {"id": str(self.auth_id)}
+
+    def sign_in(self, **_kwargs: object) -> dict[str, object]:
+        return {
+            "access_token": "supabase-access-token",
+            "refresh_token": "supabase-refresh-token",
+            "expires_in": 900,
+            "user": {"id": str(self.auth_id)},
+        }
+
+    def refresh_session(self, **_kwargs: object) -> dict[str, object]:
+        return self.sign_in()
+
+    def sign_out(self, *, access_token: str) -> None:
+        self.signed_out.append(access_token)
+
+    def recover_password(self, *, email: str) -> None:
+        self.recovery_requests.append(email)
+
+    def resend_signup(self, *, email: str) -> None:
+        self.recovery_requests.append(email)
+
+    def verify_email(self, *, token_hash: str) -> dict[str, object]:
+        self.email_verifications.append(token_hash)
+        return {"user": {"id": str(self.auth_id)}, "token_hash": token_hash}
+
+    def verify_recovery(self, *, token_hash: str) -> dict[str, object]:
+        self.recovery_verifications.append(token_hash)
+        return {"access_token": "supabase-access-token-from-recovery"}
+
+    def update_password(self, *, access_token: str, password: str) -> None:
+        self.password_updates.append(f"{access_token}:{password}")
+
+
+def _configure_hybrid_auth(
+    monkeypatch: pytest.MonkeyPatch,
+    provider: FakeSupabaseAuthClient,
+) -> None:
+    monkeypatch.setenv("AUTH_PROVIDER", "supabase_hybrid")
+    monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "a" * 40)
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "s" * 48)
+    get_settings.cache_clear()
+    monkeypatch.setattr(
+        "app.services.auth_service.get_supabase_auth_client",
+        lambda: provider,
+    )
+
+
 def test_register_creates_reader_without_password_hash(client: TestClient) -> None:
     response = _register(client)
 
@@ -89,6 +159,27 @@ def test_register_creates_reader_without_password_hash(client: TestClient) -> No
     message = _latest(client, "email_verification")
     assert "#token=" in message["body"]
     assert "?token=" not in message["body"]
+
+
+def test_hybrid_registration_creates_supabase_identity_and_profile(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = FakeSupabaseAuthClient(uuid.uuid4())
+    _configure_hybrid_auth(monkeypatch, provider)
+
+    response = _register(client)
+
+    assert response.status_code == 201
+    database = get_session_factory()()
+    try:
+        user = database.query(User).one()
+        assert user.supabase_auth_id == provider.auth_id
+        assert user.is_verified is False
+        assert user.hashed_password != PASSWORD
+        assert user.role == UserRole.READER
+    finally:
+        database.close()
 
 
 def test_register_rejects_admin_role_and_duplicates(client: TestClient) -> None:
@@ -171,6 +262,154 @@ def test_login_unknown_email_and_wrong_password_match(client: TestClient) -> Non
     assert wrong.status_code == 401
     assert unknown.json() == wrong.json()
     assert unknown.json()["error"]["message"] == "Invalid email or password."
+
+
+def test_hybrid_login_migrates_a_legacy_user_only_after_valid_password(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _register(client)
+    database = get_session_factory()()
+    try:
+        user = database.query(User).one()
+        user.is_verified = True
+        database.commit()
+        profile_id = user.id
+    finally:
+        database.close()
+    provider = FakeSupabaseAuthClient(uuid.uuid4())
+    _configure_hybrid_auth(monkeypatch, provider)
+
+    invalid = _login(client, password="WrongPassword99")
+    assert invalid.status_code == 401
+    assert provider.created_users == []
+
+    logged_in = _login(client)
+    assert logged_in.status_code == 200
+    assert logged_in.json()["access_token"] == "supabase-access-token"
+    assert logged_in.json()["user"]["id"] == str(profile_id)
+    assert provider.created_users[0]["email_confirm"] is True
+    database = get_session_factory()()
+    try:
+        user = database.query(User).one()
+        assert user.id == profile_id
+        assert user.supabase_auth_id == provider.auth_id
+    finally:
+        database.close()
+
+
+def test_hybrid_supabase_refresh_and_logout_use_provider_tokens(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _register(client)
+    provider = FakeSupabaseAuthClient(uuid.uuid4())
+    database = get_session_factory()()
+    try:
+        user = database.query(User).one()
+        user.supabase_auth_id = provider.auth_id
+        database.commit()
+    finally:
+        database.close()
+    _configure_hybrid_auth(monkeypatch, provider)
+    from app.core import dependencies, security
+
+    def decode_payload(_token: str) -> dict[str, str]:
+        return {"sub": str(provider.auth_id), "role": "authenticated"}
+
+    monkeypatch.setattr(dependencies, "decode_supabase_access_token", decode_payload)
+    monkeypatch.setattr(security, "decode_supabase_access_token", decode_payload)
+    monkeypatch.setattr(
+        "app.services.auth_service.decode_supabase_access_token",
+        decode_payload,
+    )
+
+    refreshed = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "old-supabase-refresh-token"},
+    )
+    assert refreshed.status_code == 200
+    assert refreshed.json()["refresh_token"] == "supabase-refresh-token"
+
+    logged_out = client.post(
+        "/api/v1/auth/logout",
+        headers=_auth("supabase-access-token"),
+        json={"refresh_token": "supabase-refresh-token"},
+    )
+    assert logged_out.status_code == 204
+    assert provider.signed_out == ["supabase-access-token"]
+
+
+def test_hybrid_password_recovery_verification_and_reset_use_supabase(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _register(client)
+    provider = FakeSupabaseAuthClient(uuid.uuid4())
+    database = get_session_factory()()
+    try:
+        user = database.query(User).one()
+        user.supabase_auth_id = provider.auth_id
+        profile_id = user.id
+        database.commit()
+    finally:
+        database.close()
+    _configure_hybrid_auth(monkeypatch, provider)
+    from app.services import auth_service
+
+    def decode_payload(token: str) -> dict[str, str]:
+        if token in {
+            "opaque-supabase-recovery-token-hash",
+            "opaque-email-confirmation-token-hash",
+        }:
+            raise InvalidTokenError()
+        return {"sub": str(provider.auth_id), "role": "authenticated"}
+
+    monkeypatch.setattr(auth_service, "decode_supabase_access_token", decode_payload)
+
+    requested = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "ada@example.com"},
+    )
+    assert requested.status_code == 200
+    assert provider.recovery_requests == ["ada@example.com"]
+    assert "message has been sent" in requested.json()["message"]
+
+    verified = client.post(
+        "/api/v1/auth/verify-email",
+        json={"token": "supabase-access-token-for-verification"},
+    )
+    assert verified.status_code == 200
+    assert verified.json()["is_verified"] is True
+    verified_from_hash = client.post(
+        "/api/v1/auth/verify-email",
+        json={"token": "opaque-email-confirmation-token-hash"},
+    )
+    assert verified_from_hash.status_code == 200
+    assert provider.email_verifications == ["opaque-email-confirmation-token-hash"]
+
+    reset = client.post(
+        "/api/v1/auth/reset-password",
+        json={
+            "token": "opaque-supabase-recovery-token-hash",
+            "password": NEW_PASSWORD,
+        },
+    )
+    assert reset.status_code == 200
+    assert provider.recovery_verifications == [
+        "opaque-supabase-recovery-token-hash"
+    ]
+    assert provider.password_updates == [
+        f"supabase-access-token-from-recovery:{NEW_PASSWORD}"
+    ]
+    database = get_session_factory()()
+    try:
+        user = database.get(User, profile_id)
+        assert user is not None
+        assert user.is_verified is True
+        assert verify_password(NEW_PASSWORD, user.hashed_password)
+    finally:
+        database.close()
 
 
 def test_login_rejects_inactive_account_with_the_same_message(
@@ -276,6 +515,66 @@ def test_expired_access_token_is_rejected(client: TestClient) -> None:
     )
 
     response = client.get("/api/v1/users/me", headers=_auth(expired))
+
+    assert response.status_code == 401
+
+
+def test_supabase_identity_resolves_linked_profile(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _register(client)
+    supabase_auth_id = uuid.uuid4()
+    database = get_session_factory()()
+    try:
+        user = database.query(User).one()
+        user.supabase_auth_id = supabase_auth_id
+        database.commit()
+        profile_id = user.id
+    finally:
+        database.close()
+
+    monkeypatch.setenv("AUTH_PROVIDER", "supabase_hybrid")
+    monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "a" * 40)
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "s" * 48)
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setattr(
+        "app.core.dependencies.decode_supabase_access_token",
+        lambda _token: {"sub": str(supabase_auth_id), "role": "authenticated"},
+    )
+
+    response = client.get(
+        "/api/v1/users/me",
+        headers=_auth("verified-supabase-token"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == str(profile_id)
+
+
+def test_supabase_identity_without_a_linked_profile_is_rejected(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH_PROVIDER", "supabase_hybrid")
+    monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "a" * 40)
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "s" * 48)
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setattr(
+        "app.core.dependencies.decode_supabase_access_token",
+        lambda _token: {"sub": str(uuid.uuid4()), "role": "authenticated"},
+    )
+
+    response = client.get(
+        "/api/v1/users/me",
+        headers=_auth("verified-supabase-token"),
+    )
 
     assert response.status_code == 401
 

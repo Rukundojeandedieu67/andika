@@ -8,7 +8,9 @@ Configuration comes from `backend/.env` and process environment variables. [`.en
 |---|---|---|
 | `ENVIRONMENT` | `development` | `development`, `test`, or `production` |
 | `DEBUG` | `false` | SQL logging and debug output; must be false in production |
-| `DATABASE_URL` | local PostgreSQL URL | PostgreSQL URL; SQLite allowed only for tests |
+| `AUTH_PROVIDER` | `legacy` | `legacy` or `supabase_hybrid`; production uses Supabase Auth with next-sign-in migration for legacy users |
+| `DATABASE_URL` | local PostgreSQL URL | Runtime PostgreSQL URL; use a non-owner role in production |
+| `MIGRATION_DATABASE_URL` | unset | Separate PostgreSQL migration role; required in production and used by Alembic |
 | `JWT_SECRET_KEY` | development placeholder | HMAC signing secret; 32+ chars in production |
 | `JWT_ALGORITHM` | `HS256` | HS256, HS384, or HS512 |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | 1–60 |
@@ -42,7 +44,26 @@ Set `SMTP_HOST` and `SMTP_FROM_EMAIL` to enable mail. `SMTP_USERNAME`, `SMTP_PAS
 
 S3 variables: `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BASE_URL`.
 
-Supabase variables: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`. The service-role key is server-only. Supabase private delivery is the only supported media delivery mode.
+Supabase Auth uses `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The anon key is public configuration; the service-role key is server-only and used only by backend Auth administration. Supabase Storage additionally uses `SUPABASE_STORAGE_BUCKET`; private delivery is the only supported media delivery mode.
+
+Add `${PUBLIC_APP_URL}/verify-email` and `${PUBLIC_APP_URL}/reset-password` to the Supabase Auth redirect allowlist. Supabase Auth sends confirmation and password-recovery links to these frontend routes.
+
+Production uses distinct database users for the API runtime (`DATABASE_URL`) and migrations (`MIGRATION_DATABASE_URL`). The notification worker uses `WORKER_DATABASE_URL` and a dedicated `andika_notification_worker` login with `BYPASSRLS`, granted only `SELECT` and `UPDATE` on `public.notification_deliveries`; do not give that role general schema or table access. Set it only in the worker's environment group.
+
+Provision the login before the first migration. After Alembic creates `notification_deliveries`, grant only the needed table access. Replace the password locally and never commit it:
+
+```sql
+CREATE ROLE andika_notification_worker LOGIN PASSWORD '<generated-secret>' BYPASSRLS;
+GRANT CONNECT ON DATABASE postgres TO andika_notification_worker;
+GRANT USAGE ON SCHEMA public TO andika_notification_worker;
+
+-- Run after the initial Alembic migration creates the outbox table.
+GRANT SELECT, UPDATE ON TABLE public.notification_deliveries TO andika_notification_worker;
+```
+
+The worker's separate Render environment group should contain `PROCESS_ROLE=notification_worker`, `WORKER_DATABASE_URL`, and only the SMTP settings it needs. It must not receive the migration URL, API runtime URL, JWT secret, or Supabase service-role key.
+
+PostgreSQL RLS policies are not yet complete; see [SECURITY.md](SECURITY.md) before enabling production traffic.
 
 Media limits include `MEDIA_MAX_UPLOAD_BYTES`, `MEDIA_MAX_PIXELS`, `MEDIA_MAX_DIMENSION`, `MEDIA_LARGE_EDGE`, `MEDIA_MEDIUM_EDGE`, `MEDIA_THUMBNAIL_EDGE`, `MEDIA_WEBP_QUALITY`, `MEDIA_DELIVERY`, and `MEDIA_SIGNED_URL_SECONDS`.
 

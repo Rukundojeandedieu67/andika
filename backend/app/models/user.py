@@ -52,6 +52,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(
         String(320), unique=True, nullable=False, index=True
     )
+    supabase_auth_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), unique=True, index=True
+    )
     full_name: Mapped[str | None] = mapped_column(String(120))
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(500))

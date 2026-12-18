@@ -209,13 +209,20 @@ def logout(
         request,
         payload.refresh_token if payload is not None else None,
     )
-    if raw_token is None:
+    if raw_token is None and get_settings().auth_provider != "supabase_hybrid":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Refresh token is required.",
         )
+    authorization = request.headers.get("authorization", "")
+    scheme, _separator, access_token = authorization.partition(" ")
     try:
-        auth_service.logout_session(session, user_id=user.id, refresh_token=raw_token)
+        auth_service.logout_session(
+            session,
+            user_id=user.id,
+            refresh_token=raw_token,
+            access_token=access_token if scheme.lower() == "bearer" else None,
+        )
     except ServiceError as exc:
         _raise_service_error(exc)
     clear_refresh_cookie(response, get_settings())
@@ -236,12 +243,16 @@ def forgot_password(
     """Accept a reset request without revealing whether the account exists."""
 
     try:
-        auth_service.request_password_reset(
+        provider_delivery = auth_service.request_password_reset(
             session, email=str(payload.email), mail=mail
         )
     except ServiceError as exc:
         _raise_service_error(exc)
-    message = _DELIVERY_SENT if mail.can_deliver else _DELIVERY_UNAVAILABLE
+    message = (
+        _DELIVERY_SENT
+        if provider_delivery or mail.can_deliver
+        else _DELIVERY_UNAVAILABLE
+    )
     return MessageResponse(message=message)
 
 
@@ -308,8 +319,14 @@ def resend_verification(
     """Request another verification message without revealing whether the account exists."""
 
     try:
-        auth_service.resend_verification(session, email=str(payload.email), mail=mail)
+        provider_delivery = auth_service.resend_verification(
+            session, email=str(payload.email), mail=mail
+        )
     except ServiceError as exc:
         _raise_service_error(exc)
-    message = _DELIVERY_SENT if mail.can_deliver else _DELIVERY_UNAVAILABLE
+    message = (
+        _DELIVERY_SENT
+        if provider_delivery or mail.can_deliver
+        else _DELIVERY_UNAVAILABLE
+    )
     return MessageResponse(message=message)

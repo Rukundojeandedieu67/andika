@@ -83,9 +83,13 @@ class Settings(BaseSettings):
     app_version: str = __version__
     api_v1_prefix: str = "/api/v1"
     environment: Literal["development", "test", "production"] = "development"
+    process_role: Literal["api", "notification_worker"] = "api"
     debug: bool = False
+    auth_provider: Literal["legacy", "supabase_hybrid"] = "legacy"
 
     database_url: str = DEFAULT_DATABASE_URL
+    migration_database_url: str | None = None
+    worker_database_url: str | None = None
 
     jwt_secret_key: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
@@ -143,6 +147,7 @@ class Settings(BaseSettings):
     s3_secret_access_key: str = ""
     s3_public_base_url: str = ""
     supabase_url: str = ""
+    supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
     supabase_storage_bucket: str = ""
 
@@ -162,6 +167,13 @@ class Settings(BaseSettings):
     @field_validator("environment", mode="before")
     @classmethod
     def normalize_environment(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator("process_role", mode="before")
+    @classmethod
+    def normalize_process_role(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip().lower()
         return value
@@ -208,6 +220,55 @@ class Settings(BaseSettings):
         if not parsed.hostname or not database_name:
             raise ValueError("DATABASE_URL must include a host and a database name.")
         return url
+
+    @field_validator("migration_database_url")
+    @classmethod
+    def validate_migration_database_url(cls, value: str | None) -> str | None:
+        if value is None or value.strip() == "":
+            return None
+        url = value.strip()
+        if any(character.isspace() for character in url):
+            raise ValueError("MIGRATION_DATABASE_URL must not contain whitespace.")
+        scheme, separator, remainder = url.partition("://")
+        if not separator or scheme not in _POSTGRES_SCHEMES:
+            raise ValueError(
+                "MIGRATION_DATABASE_URL must be a PostgreSQL connection URL."
+            )
+        if scheme != "postgresql+psycopg":
+            url = f"postgresql+psycopg://{remainder}"
+        parsed = urlparse(url)
+        if not parsed.hostname or not parsed.path.lstrip("/"):
+            raise ValueError(
+                "MIGRATION_DATABASE_URL must include a host and database name."
+            )
+        return url
+
+    @field_validator("worker_database_url")
+    @classmethod
+    def validate_worker_database_url(cls, value: str | None) -> str | None:
+        if value is None or value.strip() == "":
+            return None
+        url = value.strip()
+        if any(character.isspace() for character in url):
+            raise ValueError("WORKER_DATABASE_URL must not contain whitespace.")
+        scheme, separator, remainder = url.partition("://")
+        if not separator or scheme not in _POSTGRES_SCHEMES:
+            raise ValueError("WORKER_DATABASE_URL must be a PostgreSQL URL.")
+        if scheme != "postgresql+psycopg":
+            url = f"postgresql+psycopg://{remainder}"
+        parsed = urlparse(url)
+        if not parsed.hostname or not parsed.path.lstrip("/"):
+            raise ValueError(
+                "WORKER_DATABASE_URL must include a host and database name."
+            )
+        return url
+
+    @field_validator("auth_provider", mode="before")
+    @classmethod
+    def normalize_auth_provider(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
 
     @field_validator("public_app_url")
     @classmethod
@@ -334,7 +395,7 @@ class Settings(BaseSettings):
         elif isinstance(value, (list, tuple)):
             hosts = [str(item).strip().lower() for item in value if str(item).strip()]
         else:
-            raise ValueError(
+            raise ValueError(  # noqa: TRY004 - Pydantic needs validation errors here.
                 "ALLOWED_HOSTS must be a comma-separated string or a list."
             )
         if any(
@@ -374,8 +435,24 @@ class Settings(BaseSettings):
             raise ValueError("Storage URLs must be absolute http or https URLs.")
         return candidate
 
+    @field_validator("supabase_anon_key")
+    @classmethod
+    def validate_supabase_anon_key(cls, value: str) -> str:
+        return value.strip()
+
     @model_validator(mode="after")
     def validate_production_configuration(self) -> Settings:
+        if self.auth_provider == "supabase_hybrid":
+            if not self.supabase_url.strip():
+                raise ValueError("Supabase Auth requires SUPABASE_URL.")
+            if not self.supabase_anon_key.strip():
+                raise ValueError("Supabase Auth requires SUPABASE_ANON_KEY.")
+            if not self.supabase_service_role_key.strip():
+                raise ValueError("Supabase Auth requires SUPABASE_SERVICE_ROLE_KEY.")
+            if _is_placeholder_secret(self.supabase_service_role_key):
+                raise ValueError(
+                    "SUPABASE_SERVICE_ROLE_KEY must not be a placeholder."
+                )
         if self.storage_provider == "s3":
             if self.s3_bucket.strip() == "" or self.s3_region.strip() == "":
                 raise ValueError("S3 storage requires S3_BUCKET and S3_REGION.")
@@ -404,6 +481,36 @@ class Settings(BaseSettings):
                 )
         if self.environment != "production":
             return self
+        if self.process_role == "notification_worker":
+            if self.worker_database_url is None:
+                raise ValueError(
+                    "The production notification worker requires WORKER_DATABASE_URL."
+                )
+            worker_password = unquote(
+                urlparse(self.worker_database_url).password or ""
+            )
+            if worker_password.strip().lower() in _WEAK_DATABASE_PASSWORDS:
+                raise ValueError(
+                    "Production WORKER_DATABASE_URL must use a non-default password."
+                )
+            return self
+
+        if self.auth_provider != "supabase_hybrid":
+            raise ValueError("Production requires AUTH_PROVIDER=supabase_hybrid.")
+        if self.migration_database_url is None:
+            raise ValueError(
+                "Production requires MIGRATION_DATABASE_URL for the migration role."
+            )
+        if self.migration_database_url == self.database_url:
+            raise ValueError(
+                "MIGRATION_DATABASE_URL must use a separate migration role."
+            )
+        runtime_user = unquote(urlparse(self.database_url).username or "")
+        migration_user = unquote(urlparse(self.migration_database_url).username or "")
+        if not runtime_user or not migration_user or runtime_user == migration_user:
+            raise ValueError(
+                "MIGRATION_DATABASE_URL must use a distinct database role."
+            )
 
         secret = self.jwt_secret_key.strip()
         if len(secret) < 32 or _is_placeholder_secret(secret):
@@ -434,6 +541,13 @@ class Settings(BaseSettings):
         password = unquote(parsed.password) if parsed.password is not None else ""
         if password.strip().lower() in _WEAK_DATABASE_PASSWORDS:
             raise ValueError("Production DATABASE_URL must use a non-default password.")
+        migration_password = unquote(
+            urlparse(self.migration_database_url).password or ""
+        )
+        if migration_password.strip().lower() in _WEAK_DATABASE_PASSWORDS:
+            raise ValueError(
+                "Production MIGRATION_DATABASE_URL must use a non-default password."
+            )
         return self
 
     @property

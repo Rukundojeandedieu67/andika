@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,6 +21,7 @@ MAX_PASSWORD_LENGTH = 1024
 ACCESS_TOKEN_TYPE = "access"
 _RESERVED_CLAIMS = {"sub", "exp", "iat", "nbf", "type"}
 _password_hasher = PasswordHash.recommended()
+_supabase_jwks_clients: dict[str, jwt.PyJWKClient] = {}
 
 
 class TokenError(Exception):
@@ -133,6 +135,40 @@ def decode_access_token(token: str) -> dict[str, Any]:
         raise InvalidTokenError()
     if payload.get("type") != ACCESS_TOKEN_TYPE:
         raise InvalidTokenError()
+    return payload
+
+
+def decode_supabase_access_token(token: str) -> dict[str, Any]:
+    """Verify an asymmetric Supabase Auth access token against project JWKS."""
+
+    if not isinstance(token, str) or token.strip() == "":
+        raise InvalidTokenError()
+    settings = get_settings()
+    if not settings.supabase_url.strip():
+        raise InvalidTokenError()
+    jwks_url = f"{settings.supabase_url}/auth/v1/.well-known/jwks.json"
+    client = _supabase_jwks_clients.get(jwks_url)
+    if client is None:
+        client = jwt.PyJWKClient(jwks_url, cache_keys=True)
+        _supabase_jwks_clients[jwks_url] = client
+    try:
+        signing_key = client.get_signing_key_from_jwt(token)
+        payload = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["ES256", "RS256"],
+            audience="authenticated",
+            issuer=f"{settings.supabase_url}/auth/v1",
+            options={"require": ["exp", "sub", "iat", "aud", "iss"]},
+        )
+    except (jwt.PyJWTError, ValueError, TypeError) as exc:
+        raise InvalidTokenError() from exc
+    if not isinstance(payload, dict) or payload.get("role") != "authenticated":
+        raise InvalidTokenError()
+    try:
+        uuid.UUID(str(payload.get("sub")))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise InvalidTokenError() from exc
     return payload
 
 

@@ -40,7 +40,7 @@ class RefreshRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    refresh_token: str | None = Field(default=None, min_length=20, max_length=200)
+    refresh_token: str | None = Field(default=None, min_length=20, max_length=4096)
 
 
 class LogoutRequest(RefreshRequest):
@@ -61,14 +61,14 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    token: str = Field(min_length=20, max_length=200)
+    token: str = Field(min_length=20, max_length=4096)
     password: str = Field(min_length=12, max_length=1024)
 
 
 class VerifyEmailRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    token: str = Field(min_length=20, max_length=200)
+    token: str = Field(min_length=20, max_length=4096)
 
 
 class ResendVerificationRequest(BaseModel):

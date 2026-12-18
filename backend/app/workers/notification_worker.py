@@ -21,7 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.database.session import get_session_factory
+from app.database.session import get_worker_session_factory
 from app.models.notification import DeliveryStatus, NotificationDelivery
 from app.services.email_service import EmailService, EmailStatus, get_email_service
 
@@ -46,7 +46,7 @@ def process_pending(
         max_attempts if max_attempts is not None else settings.notification_email_max_attempts
     )
     now = datetime.now(UTC)
-    factory = get_session_factory()
+    factory = get_worker_session_factory()
     session = factory()
     try:
         recovered = _recover_stale(session, now)

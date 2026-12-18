@@ -1,10 +1,14 @@
 """Security utility tests."""
 
+import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 
+from app.core import security
 from app.core.config import get_settings
 from app.core.security import (
     InvalidTokenError,
@@ -88,3 +92,53 @@ def test_token_claims_cannot_override_reserved_fields() -> None:
         create_access_token("author-1", additional_claims={"exp": 1, "sub": "other"})
     with pytest.raises(ValueError):
         create_access_token("   ")
+
+
+def test_supabase_access_tokens_require_project_identity_and_user_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project_url = "https://project.supabase.co"
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    class FakeJWKClient:
+        def __init__(self, _url: str, *, cache_keys: bool) -> None:
+            assert cache_keys is True
+
+        def get_signing_key_from_jwt(self, _token: str) -> SimpleNamespace:
+            return SimpleNamespace(key=signing_key.public_key())
+
+    monkeypatch.setattr(security.jwt, "PyJWKClient", FakeJWKClient)
+    monkeypatch.setattr(
+        security,
+        "_supabase_jwks_clients",
+        {},
+    )
+    monkeypatch.setattr(
+        security,
+        "get_settings",
+        lambda: SimpleNamespace(supabase_url=project_url),
+    )
+
+    def token(**overrides: object) -> str:
+        payload: dict[str, object] = {
+            "sub": str(uuid.uuid4()),
+            "aud": "authenticated",
+            "iss": f"{project_url}/auth/v1",
+            "role": "authenticated",
+            "iat": 1_700_000_000,
+            "exp": 4_102_444_800,
+        }
+        payload.update(overrides)
+        return jwt.encode(payload, signing_key, algorithm="RS256")
+
+    verified = security.decode_supabase_access_token(token())
+    assert verified["role"] == "authenticated"
+
+    for invalid_token in (
+        token(role="service_role"),
+        token(aud="anon"),
+        token(iss="https://attacker.example/auth/v1"),
+        token(sub="not-a-uuid"),
+    ):
+        with pytest.raises(InvalidTokenError):
+            security.decode_supabase_access_token(invalid_token)

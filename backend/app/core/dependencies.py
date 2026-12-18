@@ -11,7 +11,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.security import InvalidTokenError, decode_access_token
+from app.core.security import (
+    InvalidTokenError,
+    decode_access_token,
+    decode_supabase_access_token,
+)
+from app.database.rls import set_rls_identity
 from app.database.session import get_db
 from app.database.types import ensure_utc
 from app.models.user import User, UserRole
@@ -28,8 +33,9 @@ _AUTH_MESSAGE = "Authentication is required."
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: DatabaseSession,
+    settings: SettingsDep,
 ) -> User:
-    """Load the active user identified by a verified access token and live session."""
+    """Load an active user identified by a verified access token."""
 
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -38,9 +44,20 @@ def get_current_user(
             headers=_AUTH_HEADER,
         )
     try:
-        payload = decode_access_token(credentials.credentials)
-        user_id = uuid.UUID(str(payload.get("sub")))
-        session_id = uuid.UUID(str(payload.get("sid")))
+            try:
+                payload = decode_access_token(credentials.credentials)
+                identity_kind = "legacy"
+            except InvalidTokenError:
+                if settings.auth_provider != "supabase_hybrid":
+                    raise
+                payload = decode_supabase_access_token(credentials.credentials)
+                identity_kind = "supabase"
+            subject = uuid.UUID(str(payload.get("sub")))
+            session_id = (
+                uuid.UUID(str(payload.get("sid")))
+                if identity_kind == "legacy"
+                else None
+            )
     except (InvalidTokenError, ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -48,15 +65,31 @@ def get_current_user(
             headers=_AUTH_HEADER,
         ) from exc
 
-    user = UserRepository(session).get_by_id(user_id)
-    auth_session = AuthSessionRepository(session).get_by_id(session_id)
+    set_rls_identity(
+        session,
+        subject if identity_kind == "legacy" else None,
+        auth_subject=subject,
+    )
+    users = UserRepository(session)
+    user = (
+        users.get_by_id(subject)
+        if identity_kind == "legacy"
+        else users.get_by_supabase_auth_id(subject)
+    )
+    auth_session = (
+        AuthSessionRepository(session).get_by_id(session_id)
+        if session_id is not None
+        else None
+    )
     now = datetime.now(UTC)
-    session_is_live = (
-        auth_session is not None
-        and user is not None
-        and auth_session.user_id == user.id
-        and auth_session.revoked_at is None
-        and ensure_utc(auth_session.expires_at) > now
+    session_is_live = user is not None and (
+        identity_kind == "supabase"
+        or (
+            auth_session is not None
+            and auth_session.user_id == user.id
+            and auth_session.revoked_at is None
+            and ensure_utc(auth_session.expires_at) > now
+        )
     )
     if user is None or not user.is_active or not session_is_live:
         raise HTTPException(
@@ -64,18 +97,20 @@ def get_current_user(
             detail=_AUTH_MESSAGE,
             headers=_AUTH_HEADER,
         )
+    set_rls_identity(session, user.id, auth_subject=subject)
     return user
 
 
 def get_optional_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: DatabaseSession,
+    settings: SettingsDep,
 ) -> User | None:
     """Return the caller when a bearer token is present, otherwise None."""
 
     if credentials is None:
         return None
-    return get_current_user(credentials, session)
+    return get_current_user(credentials, session, settings)
 
 
 def get_current_active_user(user: Annotated[User, Depends(get_current_user)]) -> User:
