@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/ui/ErrorState"
 import { StatCard } from "@/components/ui/StatCard"
 import { countByStatus, statusTone } from "@/features/editor/article-desk"
 import { displayName, formatDateTime, formatNumber } from "@/lib/format"
+import { preferredVariant, resolveMediaUrl } from "@/lib/media-url"
 import { authorOverview } from "@/services/analytics"
 import { notifications } from "@/services/community"
 import { collectMine } from "@/services/content"
@@ -117,12 +118,24 @@ export function WorkspaceHome() {
               <Link to="/workspace/articles" className="text-sm text-brand">View all</Link>
             </div>
             <div className="mt-4 grid gap-3">
-              {recent.map((article) => (
-                <Link key={article.id} to={`/workspace/articles/${article.id}`} className="flex items-center justify-between rounded-2xl border border-line bg-paper-raised px-4 py-3">
-                  <span>{article.title}</span>
-                  <Badge tone={statusTone(article.status)}>{article.status}</Badge>
-                </Link>
-              ))}
+              {recent.map((article) => {
+                const image =
+                  preferredVariant(article.featured_image_media?.variants) ||
+                  resolveMediaUrl(article.featured_image)
+                return (
+                  <Link key={article.id} to={`/workspace/articles/${article.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-paper-raised px-3 py-2 transition hover:border-brand/50">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {image ? (
+                        <img src={image} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
+                      ) : (
+                        <div className="h-12 w-16 shrink-0 rounded-lg bg-gradient-to-br from-brand/20 via-paper to-accent/20" />
+                      )}
+                      <span className="truncate">{article.title}</span>
+                    </div>
+                    <Badge tone={statusTone(article.status)}>{article.status}</Badge>
+                  </Link>
+                )
+              })}
             </div>
             {articles.data && recent.length === 0 ? <EmptyState title="No articles yet" body="Start a new article. It stays a draft until you publish it." /> : null}
           </section>

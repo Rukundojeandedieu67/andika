@@ -57,6 +57,49 @@ LAUNCH_TOPICS = (
     ("The Future of Digital Innovation in Rwanda and Africa", "digital-transformation"),
 )
 
+DEVELOPMENT_DRAFT_IMAGES = {
+    "Welcome to ANDIKA: A New Space for Ideas and Knowledge": (
+        "A welcoming editorial image for the ANDIKA Journal's first drafts.",
+        "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "Why Digital Skills Matter in Today's World": (
+        "A visual starting point for exploring digital skills and lifelong learning.",
+        "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "Understanding Artificial Intelligence: A Beginner's Guide": (
+        "A visual introduction to the ideas behind artificial intelligence.",
+        "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "How to Start Your Journey in Software Development": (
+        "A writing prompt for first steps in building software.",
+        "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "The Role of Technology in Transforming African Communities": (
+        "A visual prompt about technology, people, and community change.",
+        "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "From Learning to Building: Turning Ideas into Real Projects": (
+        "A starting image for turning knowledge into practical projects.",
+        "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "Understanding Data Science and Its Real-World Applications": (
+        "A visual prompt for stories about data and real-world decisions.",
+        "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "How Young Entrepreneurs Can Use Technology to Build Businesses": (
+        "A visual starting point for entrepreneurship and collaboration.",
+        "https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "The Importance of Knowledge Sharing in Digital Communities": (
+        "A prompt for writing about shared knowledge and learning together.",
+        "https://images.unsplash.com/photo-1456324504439-367cee3b3c32?auto=format&fit=crop&w=1400&q=85",
+    ),
+    "The Future of Digital Innovation in Rwanda and Africa": (
+        "A visual starting point for imagining Africa's digital future.",
+        "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1400&q=85",
+    ),
+}
+
 
 def ensure_journal(session: Session, owner: User) -> Publication:
     """Create missing Journal setup without overwriting existing editorial choices."""
@@ -90,6 +133,34 @@ def ensure_journal(session: Session, owner: User) -> Publication:
         session.flush()
         _ensure_launch_topics(session, publication, owner, categories)
     return publication
+
+
+def ensure_development_draft_images(
+    session: Session, publication: Publication
+) -> None:
+    """Add remote preview images to untouched launch drafts in development only."""
+
+    for title, _ in LAUNCH_TOPICS:
+        post = session.scalar(
+            select(Post).where(
+                Post.publication_id == publication.id,
+                Post.title == title,
+                Post.deleted_at.is_(None),
+            )
+        )
+        if (
+            post is None
+            or post.status is not PostStatus.DRAFT
+            or post.featured_image is not None
+            or post.featured_image_id is not None
+        ):
+            continue
+        excerpt, image_url = DEVELOPMENT_DRAFT_IMAGES[title]
+        post.featured_image = image_url
+        if post.excerpt is None:
+            post.excerpt = excerpt
+        assign_search_document(post)
+    session.flush()
 
 
 def _ensure_categories(session: Session) -> dict[str, Category]:

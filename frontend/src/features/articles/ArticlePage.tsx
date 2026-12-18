@@ -69,7 +69,7 @@ export function ArticlePage() {
   const headings = articleHeadings(post.content)
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
-      {image ? <img src={image} alt={post.featured_image_media?.alt_text || ""} className="mb-8 max-h-[28rem] w-full rounded-3xl object-cover" /> : null}
+      {image ? <img src={image} alt={post.featured_image_media?.alt_text || post.title} className="mb-8 max-h-[28rem] w-full rounded-3xl object-cover" /> : null}
       <p className="text-sm tracking-[0.16em] text-accent uppercase">{post.category?.name || "Article"}</p>
       <h1 className="mt-3 font-display text-4xl leading-tight break-words sm:text-5xl">{post.title}</h1>
       {post.subtitle ? <p className="mt-4 text-xl text-ink-soft">{post.subtitle}</p> : null}

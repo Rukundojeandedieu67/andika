@@ -17,7 +17,7 @@ import { usePageTitle } from "@/hooks/usePageTitle"
 import { toApiError } from "@/lib/errors"
 import { mediaFileError, statusTone } from "@/features/editor/article-desk"
 import { formatDateTime } from "@/lib/format"
-import { preferredVariant } from "@/lib/media-url"
+import { preferredVariant, resolveMediaUrl } from "@/lib/media-url"
 import {
   canDecideReview,
   canPublishArticle,
@@ -142,6 +142,9 @@ export function EditorPage() {
   const post = existing.data
   const events = post && "events" in post ? (post as EditorialPostDetail).events : []
   const publicationId = post?.publication_id || (isNew ? publicationHint : null)
+  const isArticleAuthor = Boolean(user && post && post.author.id === user.id)
+  const canChangeFeaturedImage =
+    isNew || isArticleAuthor || permissions.can("posts.update_any")
   const membership = useQuery({
     queryKey: ["publication-manage", publicationId],
     queryFn: () => managePublication(publicationId!),
@@ -149,7 +152,6 @@ export function EditorPage() {
     retry: false,
   })
   const publicationRole = membership.data?.caller_role
-  const isArticleAuthor = Boolean(user && post && post.author.id === user.id)
   const hintedPublication = isNew && publications.data?.items.some((item) => item.id === publicationHint && item.membership_status === "active") ? publicationHint : null
   const selectedPublication = draft.publication_id ?? hintedPublication
   function update(partial: Record<string, unknown>) {
@@ -168,7 +170,12 @@ export function EditorPage() {
     is_featured: draft.is_featured ?? false,
     meta_title: draft.meta_title || null,
     meta_description: draft.meta_description || null,
-    featured_image_id: draft.featured_image_media?.id || null,
+    ...(canChangeFeaturedImage
+      ? {
+          featured_image: draft.featured_image_media ? null : draft.featured_image || null,
+          featured_image_id: draft.featured_image_media?.id || null,
+        }
+      : {}),
     publication_id: isNew ? selectedPublication || null : undefined,
   })
   async function save(event?: FormEvent) {
@@ -249,7 +256,9 @@ export function EditorPage() {
     )
   }
   if (!isNew && existing.error) return <p>{toApiError(existing.error).message}</p>
-  const image = preferredVariant(draft.featured_image_media?.variants)
+  const image =
+    preferredVariant(draft.featured_image_media?.variants) ||
+    resolveMediaUrl(draft.featured_image)
   const canPublish = Boolean(post && canPublishArticle({
     publicationId: post.publication_id,
     role: publicationRole,
@@ -345,42 +354,122 @@ export function EditorPage() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_featured ?? false} onChange={(event) => update({ is_featured: event.target.checked })} /> Featured</label>
           <Field label="Meta title" htmlFor="meta-title"><Input id="meta-title" maxLength={70} value={draft.meta_title ?? ""} onChange={(event) => update({ meta_title: event.target.value })} /></Field>
           <Field label="Meta description" htmlFor="meta-description"><Textarea id="meta-description" maxLength={160} value={draft.meta_description ?? ""} onChange={(event) => update({ meta_description: event.target.value })} /></Field>
-          {canOwnList ? (
-            <section>
-              <h3 className="font-medium">Featured image</h3>
-              <p className="text-sm text-ink-soft">JPEG, PNG, or WebP. Default limit is 10 MB.</p>
-              {image ? <img src={image} alt="" className="mt-3 max-h-56 rounded-2xl" /> : null}
-              <input className="mt-3 block" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload featured image" onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ""
-                if (!file) return
-                const problem = mediaFileError(file)
-                if (problem) {
-                  toast.error(problem)
-                  return
-                }
-                setProgress(0)
-                uploadMedia(file, {}, setProgress).then((uploaded) => {
-                  update({ featured_image_media: uploaded })
-                  setProgress(null)
-                  toast.success("Image stored. Save the article to attach it as the featured image.")
-                  void queryClient.invalidateQueries({ queryKey: ["media"] })
-                }).catch((error: unknown) => {
-                  setProgress(null)
-                  toast.error(toApiError(error).message)
-                })
-              }} />
-              {progress !== null ? <p className="text-sm">Uploading {Math.round(progress * 100)}%</p> : null}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {media.data?.items.map((item) => (
-                  <button key={item.id} type="button" className="overflow-hidden rounded-xl border border-line" onClick={() => update({ featured_image_media: item })}>
-                    <img src={preferredVariant(item.variants, ["thumbnail", "medium"]) || ""} alt={item.alt_text || ""} className="h-16 w-16 object-cover" />
-                  </button>
-                ))}
+          <section className="rounded-2xl border border-line p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-medium">Featured image</h3>
+                <p className="mt-1 text-xs text-ink-soft">A strong cover helps readers recognize your story.</p>
               </div>
-              {draft.featured_image_media ? <button type="button" className="mt-2 text-sm" onClick={() => update({ featured_image_media: null })}>Remove featured image</button> : null}
-            </section>
-          ) : null}
+              {image ? <Badge tone="brand">Selected</Badge> : null}
+            </div>
+            {image ? (
+              <img
+                src={image}
+                alt={draft.featured_image_media?.alt_text || draft.title || "Featured image"}
+                className="mt-3 aspect-[16/9] w-full rounded-xl object-cover"
+              />
+            ) : (
+              <div className="mt-3 grid aspect-[16/9] place-items-center rounded-xl bg-gradient-to-br from-brand/20 via-paper to-accent/20 p-5 text-center text-sm text-ink-soft">
+                Add a cover image for this article
+              </div>
+            )}
+            {canChangeFeaturedImage ? (
+              <>
+                <Field label="Image URL" htmlFor="featured-image-url" hint="Use a public HTTPS image link, or upload a file below.">
+                  <Input
+                    id="featured-image-url"
+                    type="url"
+                    value={draft.featured_image_media ? "" : draft.featured_image ?? ""}
+                    placeholder="https://images.example.com/cover.jpg"
+                    onChange={(event) =>
+                      update({
+                        featured_image: event.target.value || null,
+                        featured_image_media: null,
+                      })
+                    }
+                  />
+                </Field>
+                <label className="mt-3 inline-flex h-10 cursor-pointer items-center rounded-full bg-forest px-4 text-sm font-medium text-white transition hover:bg-brand">
+                  Upload image
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-label="Upload featured image"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0]
+                      event.currentTarget.value = ""
+                      if (!file) return
+                      const problem = mediaFileError(file)
+                      if (problem) {
+                        toast.error(problem)
+                        return
+                      }
+                      setProgress(0)
+                      uploadMedia(file, {}, setProgress).then((uploaded) => {
+                        update({ featured_image_media: uploaded, featured_image: null })
+                        setProgress(null)
+                        toast.success("Image uploaded. Save the article to attach it.")
+                        void queryClient.invalidateQueries({ queryKey: ["media"] })
+                      }).catch((error: unknown) => {
+                        setProgress(null)
+                        toast.error(toApiError(error).message)
+                      })
+                    }}
+                  />
+                </label>
+                {progress !== null ? (
+                  <p className="mt-2 text-xs text-ink-soft" role="status">
+                    Uploading image: {Math.round(progress * 100)}%
+                  </p>
+                ) : null}
+                {media.data?.items.length ? (
+                  <div className="mt-4">
+                    <p className="text-xs font-medium text-ink-soft">Your media library</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {media.data.items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-label={`Use ${item.title || item.original_filename}`}
+                          aria-pressed={draft.featured_image_media?.id === item.id}
+                          className={`overflow-hidden rounded-xl border-2 ${
+                            draft.featured_image_media?.id === item.id
+                              ? "border-brand"
+                              : "border-line"
+                          }`}
+                          onClick={() =>
+                            update({ featured_image_media: item, featured_image: null })
+                          }
+                        >
+                          <img
+                            src={preferredVariant(item.variants, ["thumbnail", "medium"]) || ""}
+                            alt={item.alt_text || item.title || item.original_filename}
+                            className="h-14 w-14 object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {image ? (
+                  <button
+                    type="button"
+                    className="mt-3 text-sm text-danger hover:underline"
+                    onClick={() =>
+                      update({ featured_image_media: null, featured_image: null })
+                    }
+                  >
+                    Remove image
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <p className="mt-2 text-xs text-ink-soft">
+                Only the article author or an administrator can change this image.
+              </p>
+            )}
+          </section>
             <div>
               <p className="text-sm font-medium">Status</p>
               <p className="mt-2">{post ? <Badge tone={statusTone(post.status)}>{post.status}</Badge> : <Badge>Draft</Badge>}</p>

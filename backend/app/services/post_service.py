@@ -168,6 +168,15 @@ def update_post(
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         return post
+    if (
+        ("featured_image" in changes or "featured_image_id" in changes)
+        and post.author_id != actor.id
+        and not has_permission(session, actor, "posts.update_any")
+    ):
+        raise ServiceError(
+            "Only the article author or an administrator can change its featured image.",
+            403,
+        )
     if _CONTENT_FIELDS.intersection(changes):
         record_previous_content(session, post, actor)
     if "title" in changes and changes["title"] is not None:

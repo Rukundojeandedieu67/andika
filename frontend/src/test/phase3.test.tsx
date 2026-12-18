@@ -12,7 +12,8 @@ import { WorkspaceHome } from "@/features/editor/WorkspaceHome"
 import { authorOverview } from "@/services/analytics"
 import { myContentPermissions } from "@/services/accessControl"
 import { collectMine, createDraft, listMine } from "@/services/content"
-import type { UserPublic } from "@/types/api"
+import { uploadMedia } from "@/services/media"
+import type { MediaRead, UserPublic } from "@/types/api"
 
 vi.mock("@/services/content", () => ({
   listMine: vi.fn(),
@@ -218,6 +219,56 @@ describe("draft creation", () => {
     await user.type(await screen.findByLabelText("Title"), "Desk notes")
     await user.click(screen.getByRole("button", { name: "Save Draft" }))
     expect(createDraft).toHaveBeenCalledWith(expect.objectContaining({ title: "Desk notes", content: "" }))
+  })
+
+  it("saves a linked featured image on a draft", async () => {
+    vi.mocked(createDraft).mockClear().mockResolvedValue(article)
+    renderDesk("/workspace/articles/new")
+    const user = userEvent.setup()
+    const imageUrl = "https://images.example.com/andika-cover.jpg"
+    await user.type(await screen.findByLabelText("Title"), "Desk notes")
+    await user.type(screen.getByLabelText("Image URL"), imageUrl)
+    await user.click(screen.getByRole("button", { name: "Save Draft" }))
+
+    expect(createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Desk notes",
+        featured_image: imageUrl,
+        featured_image_id: null,
+      }),
+    )
+  })
+
+  it("uploads a real featured image and attaches its media record to the draft", async () => {
+    const uploaded: MediaRead = {
+      id: "media-1",
+      original_filename: "andika-cover.png",
+      mime_type: "image/png",
+      file_extension: ".png",
+      file_size: 128,
+      width: 1200,
+      height: 800,
+      alt_text: null,
+      caption: null,
+      title: null,
+      status: "ready",
+      created_at: "",
+      updated_at: "",
+      variants: [{ kind: "large", url: "/api/v1/media/media-1/files/large", width: 1200, height: 800, mime_type: "image/webp", file_size: 128 }],
+    }
+    vi.mocked(createDraft).mockClear().mockResolvedValue(article)
+    vi.mocked(uploadMedia).mockResolvedValue(uploaded)
+    renderDesk("/workspace/articles/new")
+    const user = userEvent.setup()
+    const file = new File(["cover"], "andika-cover.png", { type: "image/png" })
+    await user.type(await screen.findByLabelText("Title"), "Desk notes")
+    await user.upload(screen.getByLabelText("Upload featured image"), file)
+    await user.click(screen.getByRole("button", { name: "Save Draft" }))
+
+    expect(uploadMedia).toHaveBeenCalledWith(file, {}, expect.any(Function))
+    expect(createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ featured_image: null, featured_image_id: "media-1" }),
+    )
   })
 
   it("blocks an empty title before calling the API", async () => {

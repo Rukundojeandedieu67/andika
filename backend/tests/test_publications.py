@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi.testclient import TestClient
-from sqlalchemy import select
-
 from app.database.session import get_session_factory
 from app.models.notification import Notification, NotificationType
 from app.models.publication import InvitationStatus, PublicationInvitation
 from app.models.user import User, UserRole
+from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 PASSWORD = "Sup3rSecret12"
 
@@ -614,3 +613,51 @@ def test_editorial_workflow_keeps_the_original_author(client: TestClient) -> Non
     assert schema.status_code == 200
     assert "/api/v1/publications" in schema.text
     assert "/api/v1/invitations/accept" in schema.text
+
+
+def test_only_article_author_or_admin_can_change_featured_image(
+    client: TestClient,
+) -> None:
+    owner = _verified_reader(client, "ImagePubOwner", "image.pub.owner@example.com")
+    publication = _create_publication(client, owner, slug="image-owner-desk")
+    publication_id = str(publication["id"])
+    author = _verified_reader(client, "ImageAuthor", "image.author@example.com")
+    editor = _verified_reader(client, "ImageEditor", "image.editor@example.com")
+    _register(client, "ImageAdmin", "image.admin@example.com")
+    _promote("image.admin@example.com", UserRole.ADMIN)
+    admin = _login(client, "image.admin@example.com")
+    _invite(client, owner, publication_id, "image.author@example.com", "contributor")
+    _invite(client, owner, publication_id, "image.editor@example.com", "editor")
+    assert _accept(client, author, _token_for(client, "image.author@example.com")).status_code == 200
+    assert _accept(client, editor, _token_for(client, "image.editor@example.com")).status_code == 200
+
+    created = client.post(
+        "/api/v1/posts",
+        headers=_auth(author),
+        json={"title": "Image ownership article", "publication_id": publication_id},
+    )
+    assert created.status_code == 201, created.text
+    post_id = created.json()["id"]
+
+    editor_change = client.patch(
+        f"/api/v1/posts/{post_id}",
+        headers=_auth(editor),
+        json={"featured_image": "https://cdn.example/editor-cover.jpg"},
+    )
+    assert editor_change.status_code == 403
+
+    author_change = client.patch(
+        f"/api/v1/posts/{post_id}",
+        headers=_auth(author),
+        json={"featured_image": "https://cdn.example/author-cover.jpg"},
+    )
+    assert author_change.status_code == 200, author_change.text
+    assert author_change.json()["featured_image"] == "https://cdn.example/author-cover.jpg"
+
+    admin_change = client.patch(
+        f"/api/v1/posts/{post_id}",
+        headers=_auth(admin),
+        json={"featured_image": "https://cdn.example/admin-cover.jpg"},
+    )
+    assert admin_change.status_code == 200, admin_change.text
+    assert admin_change.json()["featured_image"] == "https://cdn.example/admin-cover.jpg"

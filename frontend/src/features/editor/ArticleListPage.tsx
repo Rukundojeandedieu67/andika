@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input"
 import { Pagination } from "@/components/ui/Pagination"
 import { articleStatuses, statusTone } from "@/features/editor/article-desk"
 import { formatDateTime } from "@/lib/format"
+import { preferredVariant, resolveMediaUrl } from "@/lib/media-url"
 import { collectMine, listMine } from "@/services/content"
 import type { PostStatus } from "@/types/api"
 
@@ -88,15 +89,31 @@ export function ArticleListPage() {
       {filtered.data && !filtered.data.complete ? <p className="mt-3 text-sm text-danger">More than 500 articles matched, so this filtered list is incomplete.</p> : null}
       {error ? <ErrorState error={error} onRetry={() => void (status ? filtered.refetch() : listed.refetch())} /> : null}
       <div className="mt-4 grid gap-2">
-        {items.map((article) => (
-          <Link key={article.id} to={`/workspace/articles/${article.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
-            <span>
-              <span className="block font-medium">{article.title}</span>
-              <span className="text-sm text-ink-soft">{article.slug} · updated {formatDateTime(article.updated_at)}</span>
-            </span>
-            <Badge tone={statusTone(article.status)}>{article.status}</Badge>
-          </Link>
-        ))}
+        {items.map((article) => {
+          const image =
+            preferredVariant(article.featured_image_media?.variants) ||
+            resolveMediaUrl(article.featured_image)
+          return (
+            <Link
+              key={article.id}
+              to={`/workspace/articles/${article.id}`}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-paper-raised p-3 transition hover:border-brand/50"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                {image ? (
+                  <img src={image} alt="" className="h-14 w-20 shrink-0 rounded-lg object-cover" />
+                ) : (
+                  <div className="h-14 w-20 shrink-0 rounded-lg bg-gradient-to-br from-brand/20 via-paper to-accent/20" />
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{article.title}</span>
+                  <span className="block truncate text-sm text-ink-soft">{article.slug} · updated {formatDateTime(article.updated_at)}</span>
+                </span>
+              </div>
+              <Badge tone={statusTone(article.status)}>{article.status}</Badge>
+            </Link>
+          )
+        })}
       </div>
       {!error && ((status && filtered.data) || (!status && listed.data)) && items.length === 0 ? (
         <EmptyState title="No articles" body={status ? `No ${status} articles matched this search.` : "Create a draft to start writing. It is not public until you publish it."} />
