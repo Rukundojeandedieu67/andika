@@ -112,7 +112,7 @@ def list_mine(
 ) -> tuple[list[Post], int]:
     """Return the caller's own articles, including drafts and archived ones."""
 
-    require_permission(session, author, "posts.view")
+    _require_authoring_access(session, author)
     return PostRepository(session).list_for_author(author.id, params)
 
 
@@ -144,8 +144,19 @@ def get_owned(session: Session, post_id: uuid.UUID, author: User) -> Post:
     post = PostRepository(session).get(post_id)
     if post is None or post.deleted_at is not None or post.author_id != author.id:
         raise NotFoundError()
-    require_permission(session, author, "posts.view")
+    _require_authoring_access(session, author)
     return post
+
+
+def _require_authoring_access(session: Session, user: User) -> None:
+    if not any(
+        has_permission(session, user, permission)
+        for permission in ("posts.create", "posts.update_own", "posts.update_any")
+    ):
+        raise ServiceError(
+            "You do not have permission to view private articles.",
+            403,
+        )
 
 
 def update_post(

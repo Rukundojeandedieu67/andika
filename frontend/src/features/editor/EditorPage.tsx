@@ -5,6 +5,8 @@ import { toast } from "sonner"
 import { ArticleBody } from "@/components/shared/ArticleBody"
 import { Badge } from "@/components/ui/Badge"
 import { Button } from "@/components/ui/Button"
+import { EmptyState } from "@/components/ui/EmptyState"
+import { ErrorState } from "@/components/ui/ErrorState"
 import { Field } from "@/components/ui/Field"
 import { Input } from "@/components/ui/Input"
 import { Select } from "@/components/ui/Select"
@@ -67,7 +69,7 @@ export function EditorPage() {
   usePageTitle(isNew ? "New article" : "Edit article")
   const existing = useQuery({
     queryKey: ["editor", id, publicationHint],
-    enabled: !isNew,
+    enabled: !isNew && (canOwnList || Boolean(publicationHint)),
     queryFn: async () => {
       if (publicationHint) return editorialDetail(publicationHint, id!)
       const mine = await readMine(id!)
@@ -233,6 +235,19 @@ export function EditorPage() {
     })
   }
   if (!isNew && existing.isLoading) return <div className="h-40 animate-pulse rounded-3xl bg-line" />
+  if (permissions.isLoading) return <div className="h-40 animate-pulse rounded-3xl bg-line" />
+  if (permissions.error) return <ErrorState error={permissions.error} />
+  if (
+    (isNew && !permissions.can("posts.create")) ||
+    (!isNew && !canOwnList && !publicationHint)
+  ) {
+    return (
+      <EmptyState
+        title="Author access required"
+        body="Your account does not have permission to create or edit articles."
+      />
+    )
+  }
   if (!isNew && existing.error) return <p>{toApiError(existing.error).message}</p>
   const image = preferredVariant(draft.featured_image_media?.variants)
   const canPublish = Boolean(post && canPublishArticle({

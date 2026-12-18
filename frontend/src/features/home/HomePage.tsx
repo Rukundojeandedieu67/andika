@@ -25,11 +25,11 @@ export function HomePage() {
     <main className="home-page">
       <section className="home-hero" style={leadImage ? { backgroundImage: `linear-gradient(90deg,rgba(3,14,34,.88),rgba(3,14,34,.3)),url("${leadImage}")` } : undefined}>
         <div className="home-hero__inner">
-          <span className="home-eyebrow"><Sparkles size={14} /> STORIES THAT MOVE US FORWARD</span>
-          <h1>Ideas. Knowledge.<br />A More Informed World.</h1>
-          <p>Thoughtful stories, fresh perspectives, and knowledge worth sharing. Find your next idea on ANDIKA.</p>
+          <span className="home-eyebrow"><Sparkles size={14} /> WRITE. PUBLISH. INSPIRE.</span>
+          <h1>Stories worth<br />writing and reading.</h1>
+          <p>ANDIKA is a home for blog writers and readers: publish your ideas, discover thoughtful articles, and join the conversation.</p>
           <Link to="/articles" className="home-cta">Explore articles <ArrowRight size={17} /></Link>
-          <div className="home-hero__note"><span /> A home for curious minds</div>
+          <div className="home-hero__note"><span /> A home for every writer</div>
         </div>
         <div className="home-hero__scroll">DISCOVER <span /></div>
       </section>

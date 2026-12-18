@@ -207,7 +207,10 @@ def list_my_posts(
     """Return the caller's drafts, published articles, and archived articles."""
 
     params = PostListParams(page=page, page_size=page_size, search=search)
-    items, total = post_service.list_mine(session, author, params)
+    try:
+        items, total = post_service.list_mine(session, author, params)
+    except ServiceError as exc:
+        _raise_service_error(exc)
     return _page(items, params, total)
 
 

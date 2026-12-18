@@ -26,6 +26,8 @@ import {
   TagsPage,
 } from "@/features/discovery/DirectoryPages"
 import { HomePage } from "@/features/home/HomePage"
+import { AboutPage } from "@/features/about/AboutPage"
+import { ContactPage } from "@/features/about/ContactPage"
 import { SearchPage } from "@/features/search/SearchPage"
 import { NotificationPreferencesPage, NotificationsPage } from "@/features/notifications/NotificationsPage"
 import { ArticleListPage } from "@/features/editor/ArticleListPage"
@@ -63,6 +65,8 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "about", element: <AboutPage /> },
+      { path: "contact", element: <ContactPage /> },
       { path: "journal", element: <JournalPage /> },
       { path: "articles", element: <ArticlesPage /> },
       { path: "articles/:slug", element: <ArticlePage /> },

@@ -12,7 +12,7 @@ import { displayName } from "@/lib/format"
 import { unreadCount } from "@/services/community"
 
 const links = [
-  { to: "/journal", label: "Journal" },
+  { to: "/articles", label: "Articles" },
   { to: "/discover/latest", label: "Discover" },
   { to: "/publications", label: "Publications" },
   { to: "/categories", label: "Categories" },

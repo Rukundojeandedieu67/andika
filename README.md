@@ -1,6 +1,8 @@
 # ANDIKA
 
-ANDIKA is an international blog publishing platform. This repository contains the FastAPI backend and the React frontend for accounts, articles, categories, tags, media, comments, publications, search, notifications, analytics, and administration.
+**Write. Publish. Inspire.**
+
+ANDIKA is a blog publishing platform for writers to create and publish articles and for readers to discover, read, and discuss them. This repository contains the FastAPI backend and the React frontend for accounts, articles, categories, tags, media, comments, publications, search, notifications, analytics, and administration.
 
 The API is a FastAPI application backed by PostgreSQL. Interactive documentation is served at `/docs` once the server is running.
 

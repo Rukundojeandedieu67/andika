@@ -21,7 +21,12 @@ export function ArticleListPage() {
   const page = Number(params.get("page") || 1)
   const search = params.get("q") || ""
   const status = (params.get("status") || "") as PostStatus | ""
-  const canView = Boolean(user && permissions.can("posts.view"))
+  const canView = Boolean(
+    user &&
+      (permissions.can("posts.create") ||
+        permissions.can("posts.update_own") ||
+        permissions.can("posts.update_any")),
+  )
   const canCreate = Boolean(user && permissions.can("posts.create"))
   const listed = useQuery({
     queryKey: ["mine", page, search],
@@ -45,6 +50,18 @@ export function ArticleListPage() {
     }
     if (!("page" in next)) updated.delete("page")
     setParams(updated)
+  }
+  if (permissions.isLoading) return <p role="status">Checking article access…</p>
+  if (permissions.error) {
+    return <ErrorState error={permissions.error} onRetry={() => void permissions.refetch()} />
+  }
+  if (!canView) {
+    return (
+      <EmptyState
+        title="Author or administrator required"
+        body="Your account does not have permission to manage articles."
+      />
+    )
   }
   return (
     <div>

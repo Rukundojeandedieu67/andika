@@ -43,6 +43,10 @@ export function WorkspaceHome() {
   })
   const counts = articles.data?.complete ? countByStatus(articles.data.items) : null
   const recent = (articles.data?.items ?? []).slice(0, 4)
+  if (permissions.isLoading) return <p role="status">Loading your writing workspace…</p>
+  if (permissions.error) {
+    return <ErrorState error={permissions.error} onRetry={() => void permissions.refetch()} />
+  }
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">

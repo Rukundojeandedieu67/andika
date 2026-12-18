@@ -10,6 +10,7 @@ import { EditorPage } from "@/features/editor/EditorPage"
 import { countByStatus, mediaFileError, statusTone, wrapSelection } from "@/features/editor/article-desk"
 import { WorkspaceHome } from "@/features/editor/WorkspaceHome"
 import { authorOverview } from "@/services/analytics"
+import { myContentPermissions } from "@/services/accessControl"
 import { collectMine, createDraft, listMine } from "@/services/content"
 import type { UserPublic } from "@/types/api"
 
@@ -21,6 +22,10 @@ vi.mock("@/services/content", () => ({
 
 vi.mock("@/services/analytics", () => ({
   authorOverview: vi.fn(),
+}))
+
+vi.mock("@/services/accessControl", () => ({
+  myContentPermissions: vi.fn(),
 }))
 
 vi.mock("@/services/publications", () => ({
@@ -84,6 +89,13 @@ const article = {
 
 function renderDesk(path: string, user: UserPublic | null = author) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.mocked(myContentPermissions).mockResolvedValue({
+    permissions:
+      user?.role === "author" || user?.role === "administrator"
+        ? ["posts.view", "posts.create", "posts.update_own", "posts.publish"]
+        : ["posts.view"],
+    platform_permissions: [],
+  })
   const auth = {
     user,
     status: user ? "authenticated" : "anonymous",
@@ -158,6 +170,19 @@ describe("author workspace screens", () => {
     renderDesk("/workspace/articles", { ...author, role: "reader", is_verified: true })
     expect(await screen.findByRole("heading", { name: "Author or administrator required" })).toBeInTheDocument()
     expect(listMine).not.toHaveBeenCalled()
+  })
+
+  it("keeps a reader out of the article editor", async () => {
+    renderDesk("/workspace/articles/new", { ...author, role: "reader" })
+    expect(await screen.findByRole("heading", { name: "Author access required" })).toBeInTheDocument()
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument()
+  })
+
+  it("shows a retryable error when access permissions cannot be loaded", async () => {
+    vi.mocked(myContentPermissions).mockRejectedValueOnce(new Error("Access service unavailable"))
+    renderDesk("/workspace/articles", author)
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument()
   })
 
   it("allows an unverified author to open the article list", async () => {

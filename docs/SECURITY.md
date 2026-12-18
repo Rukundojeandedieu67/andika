@@ -31,6 +31,9 @@ See [AUTHENTICATION.md](AUTHENTICATION.md), [ENVIRONMENT.md](ENVIRONMENT.md), an
 
 ## Operational gaps
 
+- Supabase Auth is not integrated yet; the current API issues and verifies its own JWTs and refresh sessions.
+- Alembic does not currently enable PostgreSQL Row Level Security or define row policies. Keep database access backend-only until claims propagation and a non-owner runtime role are deployed and verified.
+- Existing accounts need the agreed hybrid migration to Supabase Auth; do not remove legacy authentication until migration and rollback paths are tested.
 - No formal vulnerability-disclosure policy or security email is committed.
 - No CI dependency/container scanning is visible.
 - No committed backup, incident-response, or key-rotation runbook is present.

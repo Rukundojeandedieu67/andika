@@ -12,23 +12,26 @@ export function AppFooter() {
               className="block w-40"
             />
           </div>
-          <p className="mt-2 text-sm text-white/70">Ideas, knowledge, and a more informed world.</p>
+          <p className="mt-2 text-sm text-white/70">Write. Publish. Inspire. A home for writers and readers.</p>
         </div>
         <div className="grid gap-2 text-sm">
-          <p className="text-xs tracking-[0.16em] text-white/50 uppercase">Explore</p>
-          <Link to="/journal">ANDIKA Journal</Link>
+          <p className="text-xs tracking-[0.16em] text-white/50 uppercase">Read</p>
           <Link to="/articles">Articles</Link>
+          <Link to="/discover/latest">Latest stories</Link>
           <Link to="/publications">Publications</Link>
           <Link to="/categories">Categories</Link>
         </div>
         <div className="grid gap-2 text-sm">
-          <p className="text-xs tracking-[0.16em] text-white/50 uppercase">Community</p>
+          <p className="text-xs tracking-[0.16em] text-white/50 uppercase">ANDIKA</p>
+          <Link to="/about">About</Link>
+          <Link to="/contact">Contact</Link>
+          <Link to="/journal">ANDIKA Journal</Link>
           <Link to="/authors">Authors</Link>
           <Link to="/tags">Tags</Link>
           <Link to="/search">Search</Link>
         </div>
         <p className="text-sm text-white/70">
-          Views are recorded reads. New comments publish immediately and can be reported for review.
+          A publishing platform for original writing, excellent reading, and meaningful reader engagement.
         </p>
       </div>
     </footer>

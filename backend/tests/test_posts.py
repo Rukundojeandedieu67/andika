@@ -110,6 +110,24 @@ def test_author_creates_a_draft_from_the_token(client: TestClient) -> None:
     assert hidden.status_code == 404
 
 
+def test_reader_cannot_access_private_articles_after_author_demotion(
+    client: TestClient,
+) -> None:
+    email = "demoted.author@example.com"
+    token = _author(client, "DemotedAuthor", email)
+    created = _create(client, token)
+    _promote(email, UserRole.READER)
+    reader_token = _login(client, email)
+    headers = _auth(reader_token)
+
+    assert client.get("/api/v1/posts/mine", headers=headers).status_code == 403
+    assert (
+        client.get(f"/api/v1/posts/mine/{created['id']}", headers=headers).status_code
+        == 403
+    )
+    assert client.get(f"/api/v1/posts/{created['slug']}").status_code == 404
+
+
 def test_owner_updates_and_revisions_stay_sequential(client: TestClient) -> None:
     token = _author(client)
     created = _create(client, token)

@@ -14,6 +14,8 @@
 
 ## Verification backlog
 
+- Integrate Supabase Auth while retaining legacy login for account migration; verify account linking and rollback before removing the legacy path.
+- Add claims-aware PostgreSQL RLS policies and separate migration/runtime database roles. Validate policies against Supabase PostgreSQL before production use.
 - Provision real Supabase PostgreSQL and private Storage resources.
 - Configure SMTP and verify mail delivery.
 - Verify cross-origin cookie refresh and worker deployment on Render.
