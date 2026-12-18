@@ -97,6 +97,11 @@ export function PublicLayout() {
                 }
               >
                 <DropdownItem onClick={() => navigate("/account")}>Profile</DropdownItem>
+                <DropdownItem onClick={() => navigate("/bookmarks")}>Saved articles</DropdownItem>
+                <DropdownItem onClick={() => navigate("/following")}>Following</DropdownItem>
+                {user.role === "reader" ? (
+                  <DropdownItem onClick={() => navigate("/author-application")}>Request author access</DropdownItem>
+                ) : null}
                 <DropdownItem onClick={() => navigate("/workspace")}>Workspace</DropdownItem>
                 {user.role === "administrator" || user.role === "super_administrator" ? (
                   <DropdownItem onClick={() => navigate("/admin")}>Administration</DropdownItem>
@@ -151,6 +156,17 @@ export function PublicLayout() {
                   {link.label}
                 </Link>
               ))}
+              {status === "authenticated" && user ? (
+                <>
+                  <Link to="/bookmarks" onClick={() => setOpen(false)} className="rounded-xl px-2 py-2">Saved articles</Link>
+                  <Link to="/following" onClick={() => setOpen(false)} className="rounded-xl px-2 py-2">Following</Link>
+                  {user.role === "reader" ? (
+                    <Link to="/author-application" onClick={() => setOpen(false)} className="rounded-xl px-2 py-2">
+                      Request author access
+                    </Link>
+                  ) : null}
+                </>
+              ) : null}
             </div>
           </nav>
         </div>

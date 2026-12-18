@@ -32,7 +32,8 @@ See [AUTHENTICATION.md](AUTHENTICATION.md), [ENVIRONMENT.md](ENVIRONMENT.md), an
 ## Operational gaps
 
 - Supabase Auth now handles registration, sign-in, refresh, email verification, password recovery, and legacy-account migration after valid legacy credentials. Legacy sessions remain supported during the migration period.
-- Alembic does not currently enable PostgreSQL Row Level Security or define row policies. Transaction-local verified identity claims are prepared, but keep database access backend-only until policies and a non-owner runtime role are deployed and verified.
+- PostgreSQL RLS policies now cover posts, comments, post tags, redirects, revisions, bookmarks, author follows, and author applications. They use transaction-local verified user identity; a disposable PostgreSQL 16 smoke test verified migration upgrade/downgrade and ownership isolation. The migration has not been applied to the live Supabase project.
+- RLS coverage is not yet complete for users, media, reports, analytics, notifications, and other application tables. Keep database access backend-only until those policies, production role grants, and the live Supabase deployment are reviewed and verified.
 - Production configuration requires separate runtime and migration database usernames. Verify the actual PostgreSQL role grants and `BYPASSRLS` status during deployment; URL validation cannot prove role attributes.
 - The notification worker now has a separate `WORKER_DATABASE_URL`. Provision a dedicated `andika_notification_worker` role with `BYPASSRLS` and only `SELECT`/`UPDATE` on `public.notification_deliveries`; do not share the migration or API credentials.
 - Existing accounts need the agreed hybrid migration to Supabase Auth; do not remove legacy authentication until migration and rollback paths are tested.

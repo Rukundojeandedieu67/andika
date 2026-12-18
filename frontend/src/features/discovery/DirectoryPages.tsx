@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
+import { FollowAuthorButton } from "@/components/shared/ArticleActions"
 import { useQuery } from "@tanstack/react-query"
 import { ArticleCardView } from "@/components/shared/ArticleCardView"
 import { EmptyState } from "@/components/ui/EmptyState"
@@ -59,6 +60,9 @@ export function AuthorPage() {
             <h1 className="font-display text-5xl">{displayName(author)}</h1>
             <p className="text-ink-soft">@{author.username}</p>
             {author.bio ? <p className="mt-3 max-w-2xl">{author.bio}</p> : null}
+            <div className="mt-4">
+              <FollowAuthorButton authorId={author.id} />
+            </div>
           </div>
         </header>
       ) : profile.data ? (

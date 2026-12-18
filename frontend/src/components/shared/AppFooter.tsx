@@ -3,7 +3,7 @@ import { Link } from "react-router"
 export function AppFooter() {
   return (
     <footer className="mt-auto bg-forest text-[#f4efe6]">
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-12 md:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-12 md:grid-cols-5">
         <div>
           <div className="w-fit rounded-lg bg-white px-2 py-1">
             <img
@@ -29,6 +29,12 @@ export function AppFooter() {
           <Link to="/authors">Authors</Link>
           <Link to="/tags">Tags</Link>
           <Link to="/search">Search</Link>
+        </div>
+        <div className="grid gap-2 text-sm">
+          <p className="text-xs tracking-[0.16em] text-white/50 uppercase">Policies</p>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/community-guidelines">Community guidelines</Link>
         </div>
         <p className="text-sm text-white/70">
           A publishing platform for original writing, excellent reading, and meaningful reader engagement.

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { Link } from "react-router"
 import { toast } from "sonner"
 import { useAuth } from "@/hooks/useAuth"
 import { usePageTitle } from "@/hooks/usePageTitle"
@@ -74,6 +75,11 @@ export function AccountPage() {
       <p className="mt-6 text-sm text-ink-soft">
         Role, verification, and password are not changed on this form. Email verification is optional. Password resets use the email link.
       </p>
+      {user.role === "reader" ? (
+        <Link to="/author-application" className="mt-5 inline-block text-sm font-medium text-brand">
+          Request author access
+        </Link>
+      ) : null}
     </main>
   )
 }

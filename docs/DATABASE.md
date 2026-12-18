@@ -24,6 +24,7 @@ Review generated SQL and commit migration plus model changes. Startup does not m
 | Area | Tables |
 |---|---|
 | Accounts | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens` |
+| Reader | `post_bookmarks`, `author_follows`, `author_applications` |
 | Content | `posts`, `post_revisions`, `post_redirects`, `categories`, `tags`, many-to-many post/tag and post/category state |
 | Comments | `comments`, `comment_reports` |
 | Media | `media`, `media_variants` |
@@ -33,7 +34,7 @@ Review generated SQL and commit migration plus model changes. Startup does not m
 | Chat | `conversations`, `chat_messages` |
 | Operations | `moderation_logs` |
 
-The current implementation contains 26 SQLAlchemy table declarations. See [the data model diagram](diagrams/data-model.md).
+The current implementation contains 35 SQLAlchemy table declarations. See [the data model diagram](diagrams/data-model.md).
 
 ## Important relationships
 
@@ -45,12 +46,18 @@ The current implementation contains 26 SQLAlchemy table declarations. See [the d
 - Media has variant records for original, large, medium, and thumbnail delivery.
 - Publications own memberships, invitations, audit logs, and editorial events.
 - Auth sessions and opaque verification/reset records belong to users.
+- Bookmarks connect readers to posts; follows connect readers to authors. Both
+  have unique ownership pairs and cascade when either account or article is deleted.
+- Author applications are unique per applicant while pending or awaiting
+  super-administrator activation. Administrator decisions are included in the
+  access-control audit history.
 
 ## Constraints and behavior
 
 - Usernames and emails are unique with normalized username keys.
 - Slug uniqueness is enforced for categories, tags, posts, and publications.
-- User roles are `reader`, `author`, or `administrator`.
+- Platform roles are `reader`, `author`, `moderator`, `administrator`, and
+  `super_administrator`.
 - Many delete operations are soft deletes or relationship clearing, not row erasure.
 - Article view deduplication uses `X-Visitor-Id`, account identity, source, and `VIEW_DEDUP_HOURS`.
 - The latest analytics migration adds indexes for author/publication status and date ranges.

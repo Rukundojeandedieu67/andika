@@ -22,9 +22,62 @@ function inline(value: string): string {
   return html
 }
 
+export interface ArticleHeading {
+  id: string
+  title: string
+  level: 2 | 3
+}
+
+function headingTitle(value: string): string {
+  return value
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[`*_~]/g, "")
+    .trim()
+}
+
+function headingId(value: string): string {
+  return (
+    headingTitle(value)
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/\p{M}/gu, "")
+      .replace(/[^\p{L}\p{N}\s-]/gu, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-") || "section"
+  )
+}
+
+export function articleHeadings(source: string): ArticleHeading[] {
+  const headings: ArticleHeading[] = []
+  const usedIds = new Map<string, number>()
+  let inCode = false
+  for (const line of source.replaceAll("\r\n", "\n").split("\n")) {
+    if (line.trim() === "```") {
+      inCode = !inCode
+      continue
+    }
+    if (inCode) continue
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line)
+    if (!heading?.[1] || !heading[2]) continue
+    const baseId = headingId(heading[2])
+    const occurrence = (usedIds.get(baseId) ?? 0) + 1
+    usedIds.set(baseId, occurrence)
+    headings.push({
+      id: occurrence === 1 ? baseId : `${baseId}-${occurrence}`,
+      title: headingTitle(heading[2]),
+      level: heading[1].length === 1 ? 2 : 3,
+    })
+  }
+  return headings
+}
+
 export function articleHtml(source: string): string {
   const lines = source.replaceAll("\r\n", "\n").split("\n")
   const blocks: string[] = []
+  const headings = articleHeadings(source)
+  let headingIndex = 0
   let paragraph: string[] = []
   let list: string[] = []
   let listKind: "ul" | "ol" | null = null
@@ -64,8 +117,12 @@ export function articleHtml(source: string): string {
     if (heading?.[1] && heading[2]) {
       flushParagraph()
       flushList()
-      const level = Math.min(heading[1].length + 1, 3)
-      blocks.push(`<h${level}>${inline(heading[2])}</h${level}>`)
+      const level = heading[1].length === 1 ? 2 : 3
+      const current = headings[headingIndex]
+      headingIndex += 1
+      blocks.push(
+        `<h${level} id="${current?.id ?? "section"}">${inline(heading[2])}</h${level}>`,
+      )
       continue
     }
     if (line.startsWith("> ")) {

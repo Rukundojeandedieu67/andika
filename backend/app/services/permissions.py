@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.access_control import AccessControlAuditLog, UserPermissionOverride
+from app.models.reader import AuthorApplication, AuthorApplicationStatus
 from app.models.user import User, UserRole
 from app.services.exceptions import NotFoundError, ServiceError
 
@@ -244,6 +245,19 @@ def update_role(
     previous = target.role
     target.role = role
     target.updated_at = datetime.now(UTC)
+    if role is UserRole.AUTHOR:
+        approved_application = session.scalar(
+            select(AuthorApplication)
+            .where(
+                AuthorApplication.applicant_id == target.id,
+                AuthorApplication.status == AuthorApplicationStatus.APPROVED,
+            )
+            .with_for_update()
+        )
+        if approved_application is not None:
+            approved_application.status = AuthorApplicationStatus.ACTIVATED
+            approved_application.activated_at = datetime.now(UTC)
+            approved_application.updated_at = approved_application.activated_at
     session.add(
         AccessControlAuditLog(
             actor_id=actor.id,

@@ -357,6 +357,14 @@ def _article_page(
     )
 
 
+def article_card_page(
+    session: Session, posts: list[Post], *, page: int, page_size: int, total: int
+) -> ArticleCardPage:
+    """Build a public article-card page from a pre-filtered post query."""
+
+    return _article_page(SearchRepository(session), posts, page, page_size, total)
+
+
 def _article_card(post: Post, view_count: int, comment_count: int) -> ArticleCard:
     return ArticleCard(
         id=post.id,

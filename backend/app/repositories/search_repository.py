@@ -13,6 +13,7 @@ from app.models.category import Category
 from app.models.comment import Comment, CommentStatus
 from app.models.post import Post, PostStatus
 from app.models.publication import Publication, PublicationStatus, PublicationVisibility
+from app.models.reader import AuthorFollow, PostBookmark
 from app.models.search_event import SearchEvent
 from app.models.tag import Tag, post_tags
 from app.models.user import User
@@ -65,6 +66,59 @@ class SearchRepository:
         if query:
             return self._page_portable(clauses, query, page, page_size, sort, feed)
         return self._page_sql(clauses, page, page_size, sort, feed, rank=None)
+
+    def page_bookmarks(
+        self, user_id: uuid.UUID, *, page: int, page_size: int
+    ) -> tuple[list[Post], int]:
+        """Return the caller's saved articles that remain publicly listed."""
+
+        clauses = [PostBookmark.user_id == user_id, *self._public_clauses()]
+        total = self.session.scalar(
+            select(func.count(Post.id)).join(
+                PostBookmark, PostBookmark.post_id == Post.id
+            ).where(*clauses)
+        )
+        posts = self.session.scalars(
+            select(Post)
+            .options(*_CARD_OPTIONS)
+            .join(PostBookmark, PostBookmark.post_id == Post.id)
+            .where(*clauses)
+            .order_by(PostBookmark.created_at.desc(), Post.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+        return list(posts), int(total or 0)
+
+    def page_following_feed(
+        self, user_id: uuid.UUID, *, page: int, page_size: int
+    ) -> tuple[list[Post], int]:
+        """Return public articles by authors the reader follows."""
+
+        clauses = [AuthorFollow.follower_id == user_id, *self._public_clauses()]
+        total = self.session.scalar(
+            select(func.count(Post.id)).join(
+                AuthorFollow, AuthorFollow.author_id == Post.author_id
+            ).where(*clauses)
+        )
+        posts = self.session.scalars(
+            select(Post)
+            .options(*_CARD_OPTIONS)
+            .join(AuthorFollow, AuthorFollow.author_id == Post.author_id)
+            .where(*clauses)
+            .order_by(Post.published_at.desc(), Post.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+        return list(posts), int(total or 0)
+
+    def has_public_article(self, author_id: uuid.UUID) -> bool:
+        """Check whether an author profile is backed by a listed article."""
+
+        return self.session.scalar(
+            select(Post.id)
+            .where(Post.author_id == author_id, *self._public_clauses())
+            .limit(1)
+        ) is not None
 
     def counts_for(
         self, post_ids: list[uuid.UUID]

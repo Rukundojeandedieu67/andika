@@ -5,6 +5,7 @@ export type UserRole =
   | "administrator"
   | "super_administrator"
 export type PostStatus = "draft" | "published" | "archived" | "hidden"
+export type AuthorApplicationStatus = "pending" | "approved" | "rejected" | "activated"
 export type EditorialStatus =
   | "draft"
   | "submitted"
@@ -452,6 +453,27 @@ export interface PostEngagement {
   like_count: number
   comment_count: number
   liked_by_me: boolean
+}
+
+export interface BookmarkStatus {
+  bookmarked: boolean
+}
+
+export interface FollowStatus {
+  following: boolean
+}
+
+export interface AuthorApplication {
+  id: string
+  motivation: string
+  status: AuthorApplicationStatus
+  review_notes: string | null
+  reviewed_at: string | null
+  activated_at: string | null
+  created_at: string
+  updated_at: string
+  applicant: ManagedUser
+  reviewer: AuthorPublic | null
 }
 
 export interface PostReportRead {

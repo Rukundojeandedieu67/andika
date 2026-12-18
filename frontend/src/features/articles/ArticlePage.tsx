@@ -7,10 +7,12 @@ import { ArticleCardView } from "@/components/shared/ArticleCardView"
 import { ErrorState } from "@/components/ui/ErrorState"
 import { Button } from "@/components/ui/Button"
 import { Textarea } from "@/components/ui/Textarea"
+import { BookmarkButton, ShareArticleButton } from "@/components/shared/ArticleActions"
 import { useAuth } from "@/hooks/useAuth"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { displayName, formatDate, readingLabel } from "@/lib/format"
 import { toApiError } from "@/lib/errors"
+import { articleHeadings } from "@/lib/article-content"
 import { preferredVariant, resolveMediaUrl } from "@/lib/media-url"
 import {
   likePost,
@@ -64,6 +66,7 @@ export function ArticlePage() {
   }
   const post = article.data
   const image = preferredVariant(post.featured_image_media?.variants) || resolveMediaUrl(post.featured_image)
+  const headings = articleHeadings(post.content)
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       {image ? <img src={image} alt={post.featured_image_media?.alt_text || ""} className="mb-8 max-h-[28rem] w-full rounded-3xl object-cover" /> : null}
@@ -77,6 +80,27 @@ export function ArticlePage() {
         {" · "}
         {readingLabel(post.reading_time)}
       </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <ShareArticleButton title={post.title} />
+        <BookmarkButton postId={post.id} />
+      </div>
+      {headings.length >= 3 ? (
+        <nav
+          aria-label="Table of contents"
+          className="mt-8 rounded-3xl border border-line bg-paper-raised p-5"
+        >
+          <h2 className="font-display text-xl">In this article</h2>
+          <ol className="mt-3 grid gap-2 text-sm">
+            {headings.map((heading) => (
+              <li key={heading.id} className={heading.level === 3 ? "pl-4" : ""}>
+                <a className="text-brand hover:underline" href={`#${heading.id}`}>
+                  {heading.title}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      ) : null}
       <PostEngagement postId={post.id} />
       <div className="mt-8">
         <ArticleBody content={post.content} />

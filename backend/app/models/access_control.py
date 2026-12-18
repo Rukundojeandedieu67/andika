@@ -74,7 +74,8 @@ class AccessControlAuditLog(Base):
     __tablename__ = "access_control_audit_logs"
     __table_args__ = (
         CheckConstraint(
-            "action IN ('permission_changed', 'role_changed')",
+            "action IN ('permission_changed', 'role_changed', "
+            "'author_application_reviewed')",
             name="action",
         ),
     )

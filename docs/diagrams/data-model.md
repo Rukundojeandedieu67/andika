@@ -6,6 +6,10 @@ erDiagram
     USERS ||--o{ PASSWORD_RESET_TOKENS : has
     USERS ||--o{ EMAIL_VERIFICATION_TOKENS : has
     USERS ||--o{ POSTS : authors
+    USERS ||--o{ POST_BOOKMARKS : saves
+    USERS ||--o{ AUTHOR_FOLLOWS : follows
+    USERS ||--o{ AUTHOR_FOLLOWS : followed_by
+    USERS ||--o{ AUTHOR_APPLICATIONS : requests
     USERS ||--o{ COMMENTS : writes
     USERS ||--o{ MEDIA : uploads
     USERS ||--o{ COMMENT_REPORTS : submits
@@ -20,6 +24,7 @@ erDiagram
     POSTS ||--o{ POST_REVISIONS : has
     POSTS ||--o{ POST_REDIRECTS : keeps
     POSTS ||--o{ COMMENTS : receives
+    POSTS ||--o{ POST_BOOKMARKS : saved_as
     POSTS }o--o{ CATEGORIES : classified_as
     POSTS }o--o{ TAGS : tagged_with
     POSTS ||--o{ ARTICLE_VIEWS : records

@@ -28,6 +28,7 @@ import {
 import { HomePage } from "@/features/home/HomePage"
 import { AboutPage } from "@/features/about/AboutPage"
 import { ContactPage } from "@/features/about/ContactPage"
+import { PolicyPage } from "@/features/about/PolicyPages"
 import { SearchPage } from "@/features/search/SearchPage"
 import { NotificationPreferencesPage, NotificationsPage } from "@/features/notifications/NotificationsPage"
 import { ArticleListPage } from "@/features/editor/ArticleListPage"
@@ -57,6 +58,12 @@ import { MyCommentsPage } from "@/features/comments/MyCommentsPage"
 import { ChatPage } from "@/features/chat/ChatPage"
 import { ModerationIndex } from "@/features/administration/ModerationIndex"
 import { JournalPage } from "@/features/journal/JournalPage"
+import {
+  AuthorApplicationPage,
+  BookmarksPage,
+  FollowingFeedPage,
+} from "@/features/reader/ReaderPages"
+import { AuthorApplicationsPage } from "@/features/administration/AuthorApplicationsPage"
 
 export const router = createBrowserRouter([
   {
@@ -67,6 +74,9 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: "about", element: <AboutPage /> },
       { path: "contact", element: <ContactPage /> },
+      { path: "terms", element: <PolicyPage policy="terms" /> },
+      { path: "privacy", element: <PolicyPage policy="privacy" /> },
+      { path: "community-guidelines", element: <PolicyPage policy="community" /> },
       { path: "journal", element: <JournalPage /> },
       { path: "articles", element: <ArticlesPage /> },
       { path: "articles/:slug", element: <ArticlePage /> },
@@ -94,6 +104,9 @@ export const router = createBrowserRouter([
         element: <RequireAuth />,
         children: [
           { path: "account", element: <AccountPage /> },
+          { path: "bookmarks", element: <BookmarksPage /> },
+          { path: "following", element: <FollowingFeedPage /> },
+          { path: "author-application", element: <AuthorApplicationPage /> },
           { path: "notifications", element: <NotificationsPage /> },
           { path: "notifications/preferences", element: <NotificationPreferencesPage /> },
           { path: "invitations/accept", element: <AcceptInvitationPage /> },
@@ -123,6 +136,7 @@ export const router = createBrowserRouter([
               { path: "media", element: <AdminMediaPage /> },
               { path: "search", element: <AdminSearchPage /> },
               { path: "delivery", element: <AdminDeliveryPage /> },
+              { path: "author-applications", element: <AuthorApplicationsPage /> },
               {
                 element: <RequireSuperAdmin />,
                 children: [{ path: "access-control", element: <AccessControlPage /> }],

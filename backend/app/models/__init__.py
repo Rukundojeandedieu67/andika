@@ -38,6 +38,12 @@ from app.models.publication import (
     PublicationStatus,
     PublicationVisibility,
 )
+from app.models.reader import (
+    AuthorApplication,
+    AuthorApplicationStatus,
+    AuthorFollow,
+    PostBookmark,
+)
 from app.models.search_event import SearchEvent
 from app.models.tag import Tag
 from app.models.user import User, UserRole
@@ -46,6 +52,9 @@ __all__ = [
     "AccessControlAuditLog",
     "ArticleView",
     "AuthSession",
+    "AuthorApplication",
+    "AuthorApplicationStatus",
+    "AuthorFollow",
     "Base",
     "Category",
     "ChatMessage",
@@ -70,6 +79,7 @@ __all__ = [
     "NotificationType",
     "PasswordResetToken",
     "Post",
+    "PostBookmark",
     "PostModerationLog",
     "PostReaction",
     "PostRedirect",

@@ -15,6 +15,7 @@ const items = [
   { to: "/admin/media", label: "Media" },
   { to: "/admin/search", label: "Search" },
   { to: "/admin/delivery", label: "Delivery" },
+  { to: "/admin/author-applications", label: "Author applications" },
 ]
 
 export function AdminLayout({ moderationOnly = false }: { moderationOnly?: boolean }) {

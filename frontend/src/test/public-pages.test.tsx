@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router"
 import { describe, expect, it } from "vitest"
 import { AboutPage } from "@/features/about/AboutPage"
 import { ContactPage } from "@/features/about/ContactPage"
+import { PolicyPage } from "@/features/about/PolicyPages"
 
 describe("public identity pages", () => {
   it("explains ANDIKA as a blog publishing platform", () => {
@@ -22,5 +23,13 @@ describe("public identity pages", () => {
       "href",
       "mailto:ocaentity@gmail.com?subject=Contact%20ANDIKA",
     )
+  })
+
+  it("provides all three public policy pages and links back to contact", () => {
+    const router = createMemoryRouter([{ path: "/", element: <PolicyPage policy="privacy" /> }])
+    render(<RouterProvider router={router} />)
+
+    expect(screen.getByRole("heading", { name: "Privacy" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Contact ANDIKA" })).toHaveAttribute("href", "/contact")
   })
 })

@@ -29,6 +29,8 @@ See [AUTHENTICATION.md](AUTHENTICATION.md).
 | Comments | public comments, replies, reports, moderation | Mixed |
 | Search/discovery | suggestions, search, authors/publications/articles discovery | Public |
 | Notifications | notification list, read state, preferences, delivery stats | Authenticated/admin |
+| Reader | private bookmarks, author follows, following feed | Authenticated |
+| Author applications | submit and track a request; administrator review | Authenticated reader/admin |
 | Analytics | author, publication, platform analytics and CSV exports | Author/publication role/admin |
 | Chats | conversations and messages | Authenticated participant |
 | Moderation | post/comment reports, permission-checked moderation status, audit logs | Moderators and users with delegated permissions |
@@ -87,6 +89,30 @@ restoring a published post. Hide and restore decisions are recorded in the
 post moderation history. Hidden posts are excluded from public reads and feeds,
 but remain available to their authors and users authorized to manage posts.
 
+Reader features:
+
+```http
+GET /api/v1/reader/bookmarks?page=1&page_size=20
+GET /api/v1/reader/bookmarks/{post_id}/status
+POST /api/v1/reader/bookmarks/{post_id}
+DELETE /api/v1/reader/bookmarks/{post_id}
+GET /api/v1/reader/following/{author_id}
+PUT /api/v1/reader/following/{author_id}
+DELETE /api/v1/reader/following/{author_id}
+GET /api/v1/reader/following-feed?page=1&page_size=20
+
+POST /api/v1/author-applications
+GET /api/v1/author-applications/mine
+GET /api/v1/author-applications?status=pending
+PATCH /api/v1/author-applications/{application_id}/review
+```
+
+Bookmarks and follows belong to the authenticated user. Bookmark and feed
+results include only publicly listed articles. Author applications are
+reviewed by administrators and recorded in the access-control audit history.
+An approval does not change a user's role: only a super administrator can
+assign the Author role, preserving the existing role-management boundary.
+
 Content permissions and delegation:
 
 ```http
@@ -104,7 +130,8 @@ Only the configured super administrator can manage other users' roles and
 content permission overrides. Moderator and administrator access to content
 operations is checked by the corresponding permission at the API boundary.
 Permission and role changes are retained in the access-control audit history.
-Apply Alembic migrations through revision `ab81f7c042de` before deploying the
+Author-application decisions are also retained in that audit history. Apply
+Alembic migrations through revision `b6e4a3c1907f` before deploying the
 backend or frontend changes.
 
 Upload media:
