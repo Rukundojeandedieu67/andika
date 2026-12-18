@@ -44,7 +44,7 @@ export function HomePage() {
           {lead ? (
             <article className="home-feature-card">
               <Link to={`/articles/${lead.slug}`} className="home-feature-image">
-                {leadImage ? <img src={leadImage} alt="" /> : <div className="home-image-placeholder" />}
+                {leadImage ? <img src={leadImage} alt="" loading="lazy" decoding="async" /> : <div className="home-image-placeholder" />}
                 <span className="home-image-label">FEATURED</span>
               </Link>
               <div className="home-feature-copy">
@@ -74,7 +74,7 @@ export function HomePage() {
 
         <section className="home-latest-section">
           <div className="home-section-heading"><div><span className="home-kicker">FROM OUR COMMUNITY</span><h2>More to discover</h2></div><Link to="/discover/latest" className="home-text-link">All articles <ArrowUpRight size={15} /></Link></div>
-          {beside ? <div className="home-latest-card"><Link to={`/articles/${beside.slug}`} className="home-latest-image">{beside.featured_image ? <img src={resolveMediaUrl(beside.featured_image) ?? undefined} alt="" /> : <div className="home-image-placeholder" />}</Link><div><span className="home-category-label">{beside.category?.name || "LATEST"}</span><h3><Link to={`/articles/${beside.slug}`}>{beside.title}</Link></h3><p>{beside.excerpt || "A new story from the ANDIKA community."}</p><span className="home-muted">{displayName(beside.author)} <i>·</i> {formatDate(beside.published_at)}</span></div></div> : null}
+          {beside ? <div className="home-latest-card"><Link to={`/articles/${beside.slug}`} className="home-latest-image">{beside.featured_image ? <img src={resolveMediaUrl(beside.featured_image) ?? undefined} alt="" loading="lazy" decoding="async" /> : <div className="home-image-placeholder" />}</Link><div><span className="home-category-label">{beside.category?.name || "LATEST"}</span><h3><Link to={`/articles/${beside.slug}`}>{beside.title}</Link></h3><p>{beside.excerpt || "A new story from the ANDIKA community."}</p><span className="home-muted">{displayName(beside.author)} <i>·</i> {formatDate(beside.published_at)}</span></div></div> : null}
         </section>
 
         <section className="home-publications-section">

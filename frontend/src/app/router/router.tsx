@@ -3,45 +3,11 @@ import { AdminLayout } from "@/app/layouts/AdminLayout"
 import { PublicLayout } from "@/app/layouts/PublicLayout"
 import { WorkspaceLayout } from "@/app/layouts/WorkspaceLayout"
 import { GuestOnly, RequireAdmin, RequireAuth, RequireModerator, RequireSuperAdmin } from "@/app/router/guards"
-import { NotFoundPage, RouteError } from "@/components/shared/states"
 import {
+  AboutPage,
   AcceptInvitationPage,
-  ForgotPasswordPage,
-  LoginPage,
-  RegisterPage,
-  ResetPasswordPage,
-  VerifyEmailPage,
-} from "@/features/auth/AuthPages"
-import { AccountPage } from "@/features/account/AccountPage"
-import { ArticlePage } from "@/features/articles/ArticlePage"
-import { ArticlesPage, DiscoverPage } from "@/features/discovery/DiscoveryPages"
-import {
-  AuthorPage,
-  AuthorsPage,
-  CategoriesPage,
-  CategoryPage,
-  PublicationPage,
-  PublicationsPage,
-  TagPage,
-  TagsPage,
-} from "@/features/discovery/DirectoryPages"
-import { HomePage } from "@/features/home/HomePage"
-import { AboutPage } from "@/features/about/AboutPage"
-import { ContactPage } from "@/features/about/ContactPage"
-import { PolicyPage } from "@/features/about/PolicyPages"
-import { SearchPage } from "@/features/search/SearchPage"
-import { NotificationPreferencesPage, NotificationsPage } from "@/features/notifications/NotificationsPage"
-import { ArticleListPage } from "@/features/editor/ArticleListPage"
-import { EditorPage } from "@/features/editor/EditorPage"
-import { WorkspaceHome } from "@/features/editor/WorkspaceHome"
-import { MediaPage } from "@/features/media/MediaPage"
-import { AuthorAnalyticsPage } from "@/features/analytics/AuthorAnalyticsPage"
-import {
-  MyPublicationsPage,
-  NewPublicationPage,
-  PublicationManagePage,
-} from "@/features/publications/PublicationWorkspace"
-import {
+  AccessControlPage,
+  AccountPage,
   AdminAnalyticsPage,
   AdminArticlesPage,
   AdminCategoriesPage,
@@ -52,18 +18,46 @@ import {
   AdminReportsPage,
   AdminSearchPage,
   AdminTagsPage,
-} from "@/features/administration/AdminPages"
-import { AccessControlPage } from "@/features/administration/AccessControlPage"
-import { MyCommentsPage } from "@/features/comments/MyCommentsPage"
-import { ChatPage } from "@/features/chat/ChatPage"
-import { ModerationIndex } from "@/features/administration/ModerationIndex"
-import { JournalPage } from "@/features/journal/JournalPage"
-import {
+  ArticleListPage,
+  ArticlePage,
+  ArticlesPage,
+  AuthorAnalyticsPage,
   AuthorApplicationPage,
+  AuthorApplicationsPage,
+  AuthorPage,
+  AuthorsPage,
   BookmarksPage,
+  CategoriesPage,
+  CategoryPage,
+  ChatPage,
+  ContactPage,
+  DiscoverPage,
+  EditorPage,
   FollowingFeedPage,
-} from "@/features/reader/ReaderPages"
-import { AuthorApplicationsPage } from "@/features/administration/AuthorApplicationsPage"
+  ForgotPasswordPage,
+  HomePage,
+  JournalPage,
+  LoginPage,
+  MediaPage,
+  ModerationIndex,
+  MyCommentsPage,
+  MyPublicationsPage,
+  NewPublicationPage,
+  NotificationPreferencesPage,
+  NotificationsPage,
+  PolicyPage,
+  PublicationManagePage,
+  PublicationPage,
+  PublicationsPage,
+  RegisterPage,
+  ResetPasswordPage,
+  SearchPage,
+  TagPage,
+  TagsPage,
+  VerifyEmailPage,
+  WorkspaceHome,
+} from "@/app/router/lazy-pages"
+import { NotFoundPage, RouteError } from "@/components/shared/states"
 
 export const router = createBrowserRouter([
   {

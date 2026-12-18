@@ -15,11 +15,20 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Literata:opsz,wght@7..72,460;7..72,650&family=Outfit:wght@400;500;600&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
     <title>ANDIKA</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main
+        role="status"
+        style="display:grid;min-height:100vh;place-items:center;background:#f3f8fc;color:#071b35;font:14px 'Segoe UI',sans-serif"
+      >
+        Loading ANDIKA…
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

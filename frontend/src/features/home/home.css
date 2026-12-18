@@ -2,7 +2,7 @@
 .home-hero {
   min-height: 470px; position: relative; display: flex; align-items: center; color: #f5fbff;
   background-color: var(--forest);
-  background-image: linear-gradient(90deg, rgba(3, 14, 34, .88), rgba(3, 14, 34, .3)), url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2200&q=85");
+  background-image: linear-gradient(90deg, rgba(3, 14, 34, .88), rgba(3, 14, 34, .3));
   background-size: cover; background-position: center 48%;
 }
 .home-hero::after { content: ""; position: absolute; inset: auto 0 0; height: 100px; background: linear-gradient(transparent, rgba(3, 14, 34, .38)); pointer-events: none; }
