@@ -1,21 +1,23 @@
 """Idempotent ANDIKA Journal setup."""
 
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
 from app.database.session import get_session_factory
 from app.models.category import Category
 from app.models.post import Post, PostStatus
 from app.models.publication import PublicationMembership
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.journal_seed_service import (
     CATEGORIES,
-    DEVELOPMENT_DRAFT_IMAGES,
     JOURNAL_DESCRIPTION,
     JOURNAL_SLUG,
+    LAUNCH_ARTICLE_CONTENT,
+    LAUNCH_ARTICLE_IMAGES,
     LAUNCH_TOPICS,
-    ensure_development_draft_images,
     ensure_journal,
+    ensure_public_launch_articles,
 )
-from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 
 def test_journal_setup_is_idempotent_and_preserves_existing_settings(
@@ -83,7 +85,7 @@ def test_journal_setup_is_idempotent_and_preserves_existing_settings(
         session.close()
 
 
-def test_development_draft_images_are_added_without_publishing_or_overwriting(
+def test_public_launch_articles_are_anonymous_and_preserve_private_edits(
     client: TestClient,
 ) -> None:
     response = client.post(
@@ -105,21 +107,60 @@ def test_development_draft_images_are_added_without_publishing_or_overwriting(
         assert owner is not None
         publication = ensure_journal(session, owner)
         topics = session.scalars(
-            select(Post).where(Post.publication_id == publication.id)
+            select(Post)
+            .where(Post.publication_id == publication.id)
+            .order_by(Post.created_at.asc())
         ).all()
         custom = topics[0]
+        custom.content = "This is an author's private work in progress."
         custom.featured_image = "https://cdn.example/custom-cover.jpg"
         custom.excerpt = "An author's own excerpt."
-        ensure_development_draft_images(session, publication)
+        owner.role = UserRole.ADMIN
+        published = ensure_public_launch_articles(session, owner)
         session.commit()
 
+        assert len(published) == len(LAUNCH_TOPICS) - 1
+        assert custom.status is PostStatus.DRAFT
+        assert custom.content == "This is an author's private work in progress."
         assert custom.featured_image == "https://cdn.example/custom-cover.jpg"
         assert custom.excerpt == "An author's own excerpt."
-        for post in topics[1:]:
-            expected_excerpt, expected_image = DEVELOPMENT_DRAFT_IMAGES[post.title]
-            assert post.featured_image == expected_image
-            assert post.excerpt == expected_excerpt
-            assert post.status is PostStatus.DRAFT
-            assert post.published_at is None
+
+        article = next(post for post in published if post.title == LAUNCH_TOPICS[1][0])
+        assert article.status is PostStatus.PUBLISHED
+        assert article.content == LAUNCH_ARTICLE_CONTENT[article.title]
+        assert article.featured_image == LAUNCH_ARTICLE_IMAGES[article.title][1]
+        assert article.published_at is not None
+
+        article.status = PostStatus.DRAFT
+        article.published_at = None
+        session.commit()
+        assert ensure_public_launch_articles(session, owner) == []
+        session.commit()
+
+        public_list = client.get("/api/v1/posts")
+        assert public_list.status_code == 200
+        assert public_list.json()["total"] == len(LAUNCH_TOPICS) - 2
+        assert client.get(f"/api/v1/posts/{custom.slug}").status_code == 404
+
+        visible = public_list.json()["items"][0]
+        detail = client.get(f"/api/v1/posts/{visible['slug']}")
+        assert detail.status_code == 200
+        assert "email" not in detail.json()["author"]
+        assert "role" not in detail.json()["author"]
+
+        search = client.get(
+            "/api/v1/search",
+            params={"q": "Artificial Intelligence", "type": "articles"},
+        )
+        assert search.status_code == 200
+        assert search.json()["articles"]["total"] == 1
+
+        category = client.get("/api/v1/categories/artificial-intelligence/posts")
+        assert category.status_code == 200
+        assert category.json()["total"] == 1
+
+        authors = client.get("/api/v1/discovery/authors")
+        assert authors.status_code == 200
+        assert authors.json()["total"] == 1
     finally:
         session.close()

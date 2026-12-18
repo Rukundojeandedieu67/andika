@@ -6,10 +6,12 @@ import logging
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.core.config import Settings
 from app.core.security import hash_password, verify_password
 from app.database.session import get_session_factory
+from app.models.post import Post, PostStatus
 from app.models.user import User, UserRole
 from app.services.bootstrap_service import ensure_super_admin
 
@@ -32,6 +34,10 @@ def test_bootstrap_creates_verified_active_administrator(
     caplog.set_level(logging.INFO, logger="app.services.bootstrap_service")
     with get_session_factory()() as session:
         user = ensure_super_admin(session, _settings())
+        assert user is not None
+        articles = session.scalars(
+            select(Post).where(Post.author_id == user.id).order_by(Post.title)
+        ).all()
         session.commit()
 
     assert user is not None
@@ -42,6 +48,11 @@ def test_bootstrap_creates_verified_active_administrator(
     assert user.is_active is True
     assert user.is_verified is True
     assert verify_password("StrongBootstrap123", user.hashed_password)
+    assert len(articles) == 10
+    assert all(article.status is PostStatus.PUBLISHED for article in articles)
+    assert all(article.content.strip() and article.published_at for article in articles)
+    assert all(article.featured_image for article in articles)
+    assert sum(article.is_featured for article in articles) == 3
     assert "Super admin ensured for admin@example.com" in caplog.text
     assert "StrongBootstrap123" not in caplog.text
 

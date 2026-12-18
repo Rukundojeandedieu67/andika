@@ -39,6 +39,14 @@ Required Render values include `DATABASE_URL`, `JWT_SECRET_KEY`, `SUPABASE_URL`,
 
 For a first administrator, set `BOOTSTRAP_SUPER_ADMIN=true` with `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_USERNAME`, optional `SUPER_ADMIN_FULL_NAME`, and `SUPER_ADMIN_PASSWORD` for initial setup. Startup creates or promotes the account. Disable bootstrap and remove `SUPER_ADMIN_PASSWORD` immediately afterward. Public registration still cannot create elevated roles.
 
+After migrations, API startup also checks for an active administrator and
+idempotently publishes the untouched ANDIKA starter articles. This does not
+require an additional Render variable. Existing edited drafts remain private,
+and articles that are later unpublished, archived, or deleted are not
+republished by a restart. Public visitors can read published articles and use
+search, author, and category pages without an account; private drafts and
+account-only fields remain protected by the public API responses.
+
 ## Database migrations
 
 Startup does not create or migrate tables. For each migration change:

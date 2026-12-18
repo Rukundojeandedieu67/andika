@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import inspect, select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
@@ -18,8 +19,10 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.dependencies import SettingsDep
 from app.database.session import dispose_engine, get_session_factory
+from app.models.user import User, UserRole
 from app.schemas.common import RootResponse
 from app.services.bootstrap_service import ensure_super_admin
+from app.services.journal_seed_service import ensure_public_launch_articles
 
 logger = logging.getLogger("andika")
 
@@ -66,6 +69,32 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
                 session.commit()
         except Exception as exc:  # noqa: BLE001
             logger.error("Super admin bootstrap failed (%s).", type(exc).__name__)
+    with get_session_factory()() as session:
+        if not inspect(session.get_bind()).has_table(User.__tablename__):
+            logger.error(
+                "Public starter article seeding skipped: users table is missing; "
+                "apply Alembic migrations before starting the application."
+            )
+        else:
+            owner = None
+            for role in (UserRole.SUPER_ADMIN, UserRole.ADMIN):
+                owner = session.scalar(
+                    select(User)
+                    .where(User.role == role, User.is_active.is_(True))
+                    .order_by(User.created_at.asc())
+                    .limit(1)
+                )
+                if owner is not None:
+                    break
+            if owner is None:
+                logger.info(
+                    "Public starter articles were not seeded: no active administrator exists."
+                )
+            else:
+                articles = ensure_public_launch_articles(session, owner)
+                session.commit()
+                if articles:
+                    logger.info("Published %s ANDIKA starter articles.", len(articles))
     yield
     dispose_engine()
     logger.info("Application shutdown complete")

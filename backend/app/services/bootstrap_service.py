@@ -13,10 +13,7 @@ from app.core.config import Settings
 from app.core.security import hash_password
 from app.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
-from app.services.journal_seed_service import (
-    ensure_development_draft_images,
-    ensure_journal,
-)
+from app.services.journal_seed_service import ensure_public_launch_articles
 
 logger = logging.getLogger(__name__)
 
@@ -70,9 +67,7 @@ def ensure_super_admin(session: Session, settings: Settings) -> User | None:
         _promote_to_super_admin(user)
         session.flush()
 
-    publication = ensure_journal(session, user)
-    if settings.environment == "development":
-        ensure_development_draft_images(session, publication)
+    ensure_public_launch_articles(session, user)
     logger.info("Super admin ensured for %s", normalized_email)
     return user
 

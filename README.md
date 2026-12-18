@@ -151,11 +151,14 @@ their password. After the account is created, set
 `BOOTSTRAP_SUPER_ADMIN=false` and remove `SUPER_ADMIN_PASSWORD` from the
 deployment environment.
 
-When bootstrap is enabled, startup also ensures the public ANDIKA Journal,
-its ten global categories, and ten unpublished draft topic prompts. Existing
-Journal settings and articles are preserved. The public Journal experience is
-available at `/journal`; draft prompts remain private until they complete the
-publication review workflow.
+Startup ensures the public ANDIKA Journal and its ten global categories. When
+an active administrator exists, the ten untouched starter prompts are filled
+with original article content, cover images, and publication dates, then
+published for anonymous readers. Existing edited drafts are left private, and
+an administrator's later unpublish or archive action is not undone on restart.
+Published articles are available without signing in at `/articles`,
+`/articles/{slug}`, author profiles, category pages, and search. Public article
+responses include author display details only, never email addresses or roles.
 
 ## Articles
 
